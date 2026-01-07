@@ -1,0 +1,7 @@
+[project]
+name = "code-challenge"
+version = "0.1.0"
+description = "GCP data science pipeline deployment."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = []
