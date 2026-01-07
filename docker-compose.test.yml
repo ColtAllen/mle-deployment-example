@@ -1,0 +1,68 @@
+# Docker Compose for Integration Testing
+# Usage: docker-compose -f docker-compose.test.yml up -d
+
+version: "3.8"
+
+services:
+  # Test Runner
+  test-runner:
+    build:
+      context: .
+      dockerfile: dockerfiles/ml.Dockerfile
+    environment:
+      - GCP_PROJECT=test-project
+      - GCP_REGION=europe-west3
+      - ENVIRONMENT=test
+      - STORAGE_EMULATOR_HOST=http://gcs-emulator:4443
+      - BIGQUERY_EMULATOR_HOST=bigquery-emulator:9050
+    volumes:
+      - ./src:/app/src
+      - ./tests:/app/tests
+      - ./pytest.ini:/app/pytest.ini
+    command: ["pytest", "-v", "--cov=src", "--cov-report=xml", "tests/"]
+    depends_on:
+      - gcs-emulator
+      - bigquery-emulator
+    networks:
+      - test-network
+
+  # API for Integration Tests
+  api:
+    build:
+      context: .
+      dockerfile: dockerfiles/api.Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - GCP_PROJECT=test-project
+      - GCP_REGION=europe-west3
+      - ENVIRONMENT=test
+      - STORAGE_EMULATOR_HOST=http://gcs-emulator:4443
+    volumes:
+      - ./src:/app/src
+    depends_on:
+      - gcs-emulator
+    networks:
+      - test-network
+
+  # BigQuery Emulator
+  bigquery-emulator:
+    image: ghcr.io/goccy/bigquery-emulator:latest
+    ports:
+      - "9050:9050"
+    command: --project=test-project
+    networks:
+      - test-network
+
+  # GCS Emulator
+  gcs-emulator:
+    image: fsouza/fake-gcs-server
+    ports:
+      - "4443:4443"
+    command: -scheme http -port 4443
+    networks:
+      - test-network
+
+networks:
+  test-network:
+    driver: bridge

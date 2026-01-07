@@ -1,0 +1,59 @@
+# Staging Models Schema Definition
+# Source definitions and data quality tests
+
+version: 2
+
+sources:
+  - name: raw
+    description: "Raw customer group comparison data"
+    database: "{{ env_var('GCP_PROJECT', 'customer-profitability-dev') }}"
+    schema: raw
+    tables:
+      - name: customer_groups
+        description: "Customer group comparison records with pre and post campaign features"
+        columns:
+          - name: comparison_id
+            description: "Unique identifier for each customer group comparison"
+            tests:
+              - unique
+              - not_null
+
+          - name: is_spurious
+            description: "Flag indicating if this row was injected as spurious data for testing"
+
+          # Target variable
+          - name: target
+            description: "Classification target: 0=neither, 1=group1, 2=group2"
+            tests:
+              - not_null
+              - accepted_values:
+                  values: [0, 1, 2]
+
+models:
+  - name: stg_customer_groups
+    description: "Cleaned and typed customer groups data from raw source"
+    columns:
+      - name: comparison_id
+        description: "Unique identifier for each comparison"
+        tests:
+          - unique
+          - not_null
+
+      - name: target
+        description: "Classification target"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [0, 1, 2]
+
+      - name: is_spurious
+        description: "Spurious data flag"
+
+      - name: row_modified
+        description: "Flag indicating row was modified (imputed/deduped)"
+
+      - name: modification_type
+        description: "Type of modification: imputed, deduped, or null"
+
+      - name: run_timestamp
+        description: "Timestamp when dbt processed this row"

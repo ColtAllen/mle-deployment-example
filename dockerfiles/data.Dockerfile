@@ -1,0 +1,50 @@
+# Data Simulation and dbt Image (~220MB)
+
+FROM python:3.11-slim as builder
+
+WORKDIR /app
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create virtual environment
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Install dependencies
+COPY pyproject.toml .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir ".[data]"
+
+# Production image
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install git (required for dbt deps)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy virtual environment from builder
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Copy application code
+COPY src/ ./src/
+COPY dbt/ ./dbt/
+
+# Create non-root user
+RUN useradd -m -u 1000 datauser && chown -R datauser:datauser /app
+USER datauser
+
+# Environment variables
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    DBT_PROFILES_DIR=/app/dbt
+
+# Default command - data simulation
+ENTRYPOINT ["python", "-m", "src.data_sim.main"]

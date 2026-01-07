@@ -1,0 +1,54 @@
+# dbt Project Configuration
+# Customer Group Profitability Prediction Pipeline
+# https://docs.getdbt.com/reference/dbt_project.yml
+
+name: 'customer_profitability'
+version: '1.0.0'
+config-version: 2
+
+profile: 'customer_profitability'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+vars:
+  # Feature configuration
+  categorical_features: ['c_5', 'c_6', 'c_7', 'c_8', 'c_24']
+
+  # Data quality thresholds
+  min_feature_value: -1000
+  max_feature_value: 1000
+  max_null_percentage: 0.05
+
+  # Drift detection thresholds
+  kl_divergence_threshold: 0.1
+
+models:
+  customer_profitability:
+    # Staging models - views for data cleaning
+    staging:
+      +materialized: view
+      +schema: staging
+      +tags: ['staging']
+
+    # Mart models - materialized views for training
+    marts:
+      +materialized: table
+      +schema: marts
+      +tags: ['marts', 'training']
+
+# Test configuration
+tests:
+  +severity: warn
+
+# Documentation
+docs:
+  +enabled: true
