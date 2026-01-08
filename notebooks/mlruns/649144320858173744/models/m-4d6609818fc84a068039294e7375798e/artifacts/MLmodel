@@ -1,0 +1,73 @@
+artifact_path: /Users/coltallen/Projects/code-challenge/notebooks/mlruns/649144320858173744/models/m-4d6609818fc84a068039294e7375798e/artifacts
+flavors:
+  catboost:
+    catboost_version: 1.2.8
+    code: null
+    data: model.cb
+    model_type: CatBoost
+    save_format: cbm
+  python_function:
+    data: model.cb
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.catboost
+    python_version: 3.13.11
+is_signature_from_type_hint: false
+mlflow_version: 3.8.1
+model_id: m-4d6609818fc84a068039294e7375798e
+model_size_bytes: 92240
+model_uuid: m-4d6609818fc84a068039294e7375798e
+prompts: null
+run_id: 3bd5f30209d643c1a57f11ca61ed7ee8
+signature:
+  inputs: '[{"type": "long", "name": "comparison_id", "required": true}, {"type":
+    "double", "name": "g1_1", "required": true}, {"type": "double", "name": "g1_2",
+    "required": true}, {"type": "double", "name": "g1_3", "required": true}, {"type":
+    "double", "name": "g1_4", "required": true}, {"type": "double", "name": "g1_5",
+    "required": true}, {"type": "double", "name": "g1_6", "required": true}, {"type":
+    "double", "name": "g1_7", "required": true}, {"type": "double", "name": "g1_8",
+    "required": true}, {"type": "double", "name": "g1_9", "required": true}, {"type":
+    "double", "name": "g1_10", "required": true}, {"type": "double", "name": "g1_11",
+    "required": true}, {"type": "double", "name": "g1_12", "required": true}, {"type":
+    "double", "name": "g1_13", "required": true}, {"type": "double", "name": "g1_14",
+    "required": true}, {"type": "double", "name": "g1_15", "required": true}, {"type":
+    "double", "name": "g1_16", "required": true}, {"type": "double", "name": "g1_17",
+    "required": true}, {"type": "double", "name": "g1_18", "required": true}, {"type":
+    "double", "name": "g1_19", "required": true}, {"type": "double", "name": "g1_20",
+    "required": true}, {"type": "double", "name": "g2_1", "required": true}, {"type":
+    "double", "name": "g2_2", "required": true}, {"type": "double", "name": "g2_3",
+    "required": true}, {"type": "double", "name": "g2_4", "required": true}, {"type":
+    "double", "name": "g2_5", "required": true}, {"type": "double", "name": "g2_6",
+    "required": true}, {"type": "double", "name": "g2_7", "required": true}, {"type":
+    "double", "name": "g2_8", "required": true}, {"type": "double", "name": "g2_9",
+    "required": true}, {"type": "double", "name": "g2_10", "required": true}, {"type":
+    "double", "name": "g2_11", "required": true}, {"type": "double", "name": "g2_12",
+    "required": true}, {"type": "double", "name": "g2_13", "required": true}, {"type":
+    "double", "name": "g2_14", "required": true}, {"type": "double", "name": "g2_15",
+    "required": true}, {"type": "double", "name": "g2_16", "required": true}, {"type":
+    "double", "name": "g2_17", "required": true}, {"type": "double", "name": "g2_18",
+    "required": true}, {"type": "double", "name": "g2_19", "required": true}, {"type":
+    "double", "name": "g2_20", "required": true}, {"type": "double", "name": "c_1",
+    "required": true}, {"type": "double", "name": "c_2", "required": true}, {"type":
+    "double", "name": "c_3", "required": true}, {"type": "double", "name": "c_4",
+    "required": true}, {"type": "long", "name": "c_5", "required": true}, {"type":
+    "long", "name": "c_6", "required": true}, {"type": "long", "name": "c_7", "required":
+    true}, {"type": "long", "name": "c_8", "required": true}, {"type": "double", "name":
+    "c_9", "required": true}, {"type": "double", "name": "c_10", "required": true},
+    {"type": "double", "name": "c_11", "required": true}, {"type": "double", "name":
+    "c_12", "required": true}, {"type": "double", "name": "c_13", "required": true},
+    {"type": "double", "name": "c_14", "required": true}, {"type": "double", "name":
+    "c_15", "required": true}, {"type": "double", "name": "c_16", "required": true},
+    {"type": "double", "name": "c_17", "required": true}, {"type": "double", "name":
+    "c_18", "required": true}, {"type": "double", "name": "c_19", "required": true},
+    {"type": "double", "name": "c_20", "required": true}, {"type": "double", "name":
+    "c_21", "required": true}, {"type": "double", "name": "c_22", "required": true},
+    {"type": "double", "name": "c_23", "required": true}, {"type": "long", "name":
+    "c_24", "required": true}, {"type": "double", "name": "c_25", "required": true},
+    {"type": "double", "name": "c_26", "required": true}, {"type": "double", "name":
+    "c_27", "required": true}]'
+  outputs: '[{"type": "tensor", "tensor-spec": {"dtype": "int64", "shape": [-1, 1]}}]'
+  params: null
+type_hint_from_example: false
+utc_time_created: '2026-01-08 18:38:28.492492'

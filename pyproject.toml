@@ -34,6 +34,9 @@ dependencies = [
     # Logging
     "loguru>=0.7",
     "rich>=13.7",
+
+    # Configuration
+    "python-dotenv>=1.0",
 ]
 
 [project.optional-dependencies]
