@@ -36,6 +36,8 @@ ENV PATH="/opt/venv/bin:$PATH"
 # Copy application code
 COPY src/ ./src/
 COPY dbt/ ./dbt/
+COPY scripts/ ./scripts/
+RUN chmod +x ./scripts/run_data_pipeline.sh
 
 # Create non-root user
 RUN useradd -m -u 1000 datauser && chown -R datauser:datauser /app
@@ -46,5 +48,5 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     DBT_PROFILES_DIR=/app/dbt
 
-# Default command - data simulation
-ENTRYPOINT ["python", "-m", "src.data_sim.main"]
+# Run data pipeline (data simulation + dbt)
+ENTRYPOINT ["./scripts/run_data_pipeline.sh"]

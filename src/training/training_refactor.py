@@ -151,26 +151,3 @@ def fit_model(pool: catboost.Pool, model_config: dict):
         early_stopping_rounds=50  # Stop if no improvement for 50 rounds
     )
     return final_model
-
-
-if __name__ == "__main__":
-    raw_data = load_training_data(bq_client, project_id, feature_table_id, target_table_id)
-    preprocessed_data = preprocess_training_data(raw_data, categorical_features, drop_columns)
-
-    mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
-    mlflow.set_experiment(EXPERIMENT_NAME)
-    # signature = infer_signature(preprocessed_data, target_data)   # may not be supported if logging model file as an artifact
-
-    with mlflow.start_run() as parent_run:
-        scores = k_fold_cross_validation(preprocessed_data, model_config)
-        model = fit_model(preprocessed_data, model_config)
-        # mlflow.catboost.log_model(model, "model", signature=signature)
-        mlflow.log_params(model_config)
-        mlflow.log_metrics(scores)
-        # TODO: Also log plots?
-        mlflow.log_artifacts(model)
-
-        # TODO: This is used in model serving
-        y_pred = final_model.predict(X_test,prediction_type='Class')
-
-        mlflow.end_run()
