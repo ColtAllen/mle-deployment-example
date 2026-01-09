@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from src.common.constants import PRE_CAMPAIGN_FEATURES
-from src.data_sim.generator import DataGenerator, GeneratorConfig
+from src.data_sim import generate_data
 
 router = APIRouter()
 
@@ -25,16 +25,14 @@ async def get_examples() -> dict:
     Also includes curl examples for each.
     """
     # Generate typical example
-    generator = DataGenerator(GeneratorConfig(n_samples=1, random_seed=42))
-    typical_sample = generator.generate()
+    typical_sample = generate_data(n_samples=1, seed=42)
     typical_features = {
         col: round(float(typical_sample[col].iloc[0]), 4)
         for col in PRE_CAMPAIGN_FEATURES
     }
 
     # Generate random example
-    generator_random = DataGenerator(GeneratorConfig(n_samples=1, random_seed=123))
-    random_sample = generator_random.generate()
+    random_sample = generate_data(n_samples=1, seed=123)
     random_features = {
         col: round(float(random_sample[col].iloc[0]), 4)
         for col in PRE_CAMPAIGN_FEATURES

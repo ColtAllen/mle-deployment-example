@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from src.common.constants import CATEGORICAL_FEATURES, PRE_CAMPAIGN_FEATURES
-from src.data_sim.generator import DataGenerator, GeneratorConfig
+from src.data_sim import generate_data
 from src.training.config import CatBoostConfig, TrainingConfig
 from src.training.data_loader import DataLoader
 from src.training.evaluator import ModelEvaluator, ProfitMetrics
@@ -59,8 +59,7 @@ class TestModelTrainer:
     @pytest.fixture
     def sample_data(self) -> tuple[pd.DataFrame, pd.Series]:
         """Generate sample training data."""
-        generator = DataGenerator(GeneratorConfig(n_samples=200, random_seed=42))
-        df = generator.generate()
+        df = generate_data(n_samples=200, seed=42)
         X = df[PRE_CAMPAIGN_FEATURES]
         y = df["target"]
         return X, y
@@ -308,8 +307,7 @@ class TestDataLoader:
     @pytest.fixture
     def sample_df(self) -> pd.DataFrame:
         """Generate sample DataFrame."""
-        generator = DataGenerator(GeneratorConfig(n_samples=100, random_seed=42))
-        return generator.generate()
+        return generate_data(n_samples=100, seed=42)
 
     def test_load_from_dataframe(self, sample_df: pd.DataFrame) -> None:
         """Test loading data from DataFrame."""

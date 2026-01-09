@@ -13,7 +13,7 @@ from loguru import logger
 from src.common.constants import PRE_CAMPAIGN_FEATURES
 from src.common.schemas import ModelMetadata
 from src.config import Settings
-from src.data_sim.generator import DataGenerator, GeneratorConfig
+from src.data_sim import generate_data
 from src.monitoring.drift import DataDriftDetector
 from src.monitoring.reports import ReportGenerator
 from src.training.config import CatBoostConfig, TrainingConfig
@@ -129,10 +129,7 @@ def main() -> int:
             else:
                 # Generate synthetic data for local testing
                 logger.info("Generating synthetic data for local training...")
-                generator = DataGenerator(
-                    GeneratorConfig(n_samples=5000, random_seed=42)
-                )
-                df = generator.generate()
+                df = generate_data(n_samples=5000, seed=42)
 
             X_train, X_test, y_train, y_test = data_loader.load_from_dataframe(df)
         else:

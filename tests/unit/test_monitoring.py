@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from src.common.constants import PRE_CAMPAIGN_FEATURES
-from src.data_sim.generator import DataGenerator, GeneratorConfig
+from src.data_sim import generate_data
 from src.monitoring.drift import DataDriftDetector, DriftConfig, DriftResult
 from src.monitoring.reports import ReportGenerator
 
@@ -30,14 +30,12 @@ class TestDataDriftDetector:
     @pytest.fixture
     def reference_data(self) -> pd.DataFrame:
         """Generate reference dataset."""
-        generator = DataGenerator(GeneratorConfig(n_samples=500, random_seed=42))
-        return generator.generate()[PRE_CAMPAIGN_FEATURES]
+        return generate_data(n_samples=500, seed=42)[PRE_CAMPAIGN_FEATURES]
 
     @pytest.fixture
     def similar_data(self) -> pd.DataFrame:
         """Generate similar dataset (no drift)."""
-        generator = DataGenerator(GeneratorConfig(n_samples=500, random_seed=43))
-        return generator.generate()[PRE_CAMPAIGN_FEATURES]
+        return generate_data(n_samples=500, seed=43)[PRE_CAMPAIGN_FEATURES]
 
     @pytest.fixture
     def drifted_data(self, reference_data: pd.DataFrame) -> pd.DataFrame:
@@ -146,8 +144,7 @@ class TestReportGenerator:
     @pytest.fixture
     def sample_data(self) -> pd.DataFrame:
         """Generate sample dataset."""
-        generator = DataGenerator(GeneratorConfig(n_samples=100, random_seed=42))
-        return generator.generate()
+        return generate_data(n_samples=100, seed=42)
 
     @pytest.fixture
     def sample_metrics(self) -> dict:

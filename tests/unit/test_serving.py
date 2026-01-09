@@ -12,7 +12,7 @@ import pytest
 from src.common.constants import PRE_CAMPAIGN_FEATURES
 from src.common.exceptions import ModelNotFoundError, PredictionError
 from src.common.schemas import ModelMetadata, PredictionRequest, PredictionResponse
-from src.data_sim.generator import DataGenerator, GeneratorConfig
+from src.data_sim import generate_data
 from src.serving.predictor import ModelPredictor
 from src.training.config import CatBoostConfig, TrainingConfig
 from src.training.trainer import ModelTrainer
@@ -25,8 +25,7 @@ class TestModelPredictor:
     def trained_model_path(self) -> str:
         """Train a model and save to temp file."""
         # Generate training data
-        generator = DataGenerator(GeneratorConfig(n_samples=200, random_seed=42))
-        df = generator.generate()
+        df = generate_data(n_samples=200, seed=42)
         X = df[PRE_CAMPAIGN_FEATURES]
         y = df["target"]
 
@@ -46,8 +45,7 @@ class TestModelPredictor:
     @pytest.fixture
     def sample_request(self) -> PredictionRequest:
         """Generate sample prediction request."""
-        generator = DataGenerator(GeneratorConfig(n_samples=1, random_seed=42))
-        df = generator.generate()
+        df = generate_data(n_samples=1, seed=42)
         features = {col: float(df[col].iloc[0]) for col in PRE_CAMPAIGN_FEATURES}
         return PredictionRequest(**features)
 

@@ -9,7 +9,7 @@ from src.common.constants import PRE_CAMPAIGN_FEATURES
 from src.common.exceptions import ModelNotFoundError, PredictionError
 from src.common.schemas import PredictionRequest, PredictionResponse
 from src.config import Settings
-from src.data_sim.generator import DataGenerator, GeneratorConfig
+from src.data_sim import generate_data
 
 router = APIRouter()
 
@@ -96,10 +96,7 @@ async def predict_demo(request: Request) -> PredictionResponse:
         raise ModelNotFoundError("No model loaded")
 
     # Generate random sample
-    generator = DataGenerator(
-        GeneratorConfig(n_samples=1, random_seed=random.randint(0, 100000))
-    )
-    sample = generator.generate()
+    sample = generate_data(n_samples=1, seed=random.randint(0, 100000))
 
     # Create prediction request
     features = {col: float(sample[col].iloc[0]) for col in PRE_CAMPAIGN_FEATURES}
