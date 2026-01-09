@@ -1,6 +1,5 @@
 """Unit tests for training module."""
 
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -8,8 +7,7 @@ import pandas as pd
 import pytest
 from catboost import Pool
 
-from src.common.constants import CATEGORICAL_FEATURES, PRE_CAMPAIGN_FEATURES
-from src.data_etl import generate_data
+from src.serving.constants import CATEGORICAL_FEATURES, PRE_CAMPAIGN_FEATURES
 from src.training.config import CatBoostConfig, TrainingConfig
 from src.training.train import (
     fit_model,
@@ -76,10 +74,12 @@ class TestLoadTrainingData:
 
     def test_load_from_csv_mode(self) -> None:
         """Test loading data from CSV files (use_dbt=True)."""
-        features_df = pd.DataFrame({
-            "feature1": [1.0, 2.0, 3.0],
-            "feature2": [4.0, 5.0, 6.0],
-        })
+        features_df = pd.DataFrame(
+            {
+                "feature1": [1.0, 2.0, 3.0],
+                "feature2": [4.0, 5.0, 6.0],
+            }
+        )
         targets_df = pd.DataFrame({"target": [0, 1, 2]})
 
         with patch("src.training.train.pd.read_csv") as mock_read:
@@ -103,10 +103,12 @@ class TestLoadTrainingData:
         mock_client = MagicMock()
         mock_query_job = MagicMock()
 
-        features_df = pd.DataFrame({
-            "feature1": [1.0, 2.0, 3.0],
-            "feature2": [4.0, 5.0, 6.0],
-        })
+        features_df = pd.DataFrame(
+            {
+                "feature1": [1.0, 2.0, 3.0],
+                "feature2": [4.0, 5.0, 6.0],
+            }
+        )
         targets_df = pd.DataFrame({"target": [0, 1, 2]})
 
         mock_client.query.return_value = mock_query_job
@@ -133,9 +135,7 @@ class TestPreprocessTrainingData:
     def sample_data(self) -> tuple[pd.DataFrame, pd.Series]:
         """Generate sample data for preprocessing tests."""
         np.random.seed(42)
-        features = pd.DataFrame({
-            col: np.random.randn(100) for col in PRE_CAMPAIGN_FEATURES
-        })
+        features = pd.DataFrame({col: np.random.randn(100) for col in PRE_CAMPAIGN_FEATURES})
         # Convert categorical columns to int
         for cat_col in CATEGORICAL_FEATURES:
             features[cat_col] = np.random.randint(0, 5, size=100)
@@ -162,9 +162,7 @@ class TestPreprocessTrainingData:
 
         assert isinstance(pool, Pool)
 
-    def test_drops_specified_columns(
-        self, sample_data: tuple[pd.DataFrame, pd.Series]
-    ) -> None:
+    def test_drops_specified_columns(self, sample_data: tuple[pd.DataFrame, pd.Series]) -> None:
         """Test that specified columns are dropped."""
         features, target = sample_data
         features["ID"] = range(len(features))
@@ -186,16 +184,13 @@ class TestKFoldCrossValidation:
         """Create a sample Pool for CV testing."""
         np.random.seed(42)
         n_samples = 200
-        features = pd.DataFrame({
-            col: np.random.randn(n_samples) for col in PRE_CAMPAIGN_FEATURES
-        })
+        features = pd.DataFrame({col: np.random.randn(n_samples) for col in PRE_CAMPAIGN_FEATURES})
         for cat_col in CATEGORICAL_FEATURES:
             features[cat_col] = np.random.randint(0, 5, size=n_samples)
         target = pd.Series(np.random.randint(0, 3, size=n_samples))
 
         cat_indices = [
-            i for i, col in enumerate(PRE_CAMPAIGN_FEATURES)
-            if col in CATEGORICAL_FEATURES
+            i for i, col in enumerate(PRE_CAMPAIGN_FEATURES) if col in CATEGORICAL_FEATURES
         ]
         return Pool(features, target, cat_features=cat_indices)
 
@@ -227,16 +222,13 @@ class TestFitModel:
         """Create a sample Pool for model fitting."""
         np.random.seed(42)
         n_samples = 100
-        features = pd.DataFrame({
-            col: np.random.randn(n_samples) for col in PRE_CAMPAIGN_FEATURES
-        })
+        features = pd.DataFrame({col: np.random.randn(n_samples) for col in PRE_CAMPAIGN_FEATURES})
         for cat_col in CATEGORICAL_FEATURES:
             features[cat_col] = np.random.randint(0, 5, size=n_samples)
         target = pd.Series(np.random.randint(0, 3, size=n_samples))
 
         cat_indices = [
-            i for i, col in enumerate(PRE_CAMPAIGN_FEATURES)
-            if col in CATEGORICAL_FEATURES
+            i for i, col in enumerate(PRE_CAMPAIGN_FEATURES) if col in CATEGORICAL_FEATURES
         ]
         return Pool(features, target, cat_features=cat_indices)
 

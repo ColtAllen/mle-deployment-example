@@ -28,7 +28,7 @@ def generate_data(
     original = pd.read_csv(source_path)
 
     data = {
-        col: rng.choice(original[col].values, size=n_samples, replace=True)
+        col: rng.choice(original[col].to_numpy(), size=n_samples, replace=True)
         for col in original.columns
     }
     df = pd.DataFrame(data)
@@ -116,12 +116,12 @@ def load_from_bigquery(
     if client is None:
         client = bigquery.Client(project=project_id)
 
-    # Use backticks for table reference to prevent SQL injection
-    full_table_id = f"`{project_id}.{dataset_id}.{table_id}`"
-    query = f"SELECT * FROM {full_table_id}"
-
     try:
-        df = client.query(query).to_dataframe()
+        table_ref = bigquery.TableReference(
+            bigquery.DatasetReference(project_id, dataset_id),
+            table_id,
+        )
+        df: pd.DataFrame = client.list_rows(table_ref).to_dataframe()
         logger.info(f"Loaded {len(df)} rows from BigQuery table {table_id}")
         return df
     except Exception as e:

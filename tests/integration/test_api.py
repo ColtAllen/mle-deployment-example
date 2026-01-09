@@ -2,12 +2,11 @@
 
 from unittest.mock import MagicMock, patch
 
-import numpy as np
 import pytest
 from litestar.testing import TestClient
 
-from src.common.constants import PRE_CAMPAIGN_FEATURES
 from src.serving.app import create_app
+from src.serving.constants import PRE_CAMPAIGN_FEATURES
 from src.serving.predictor import VertexAIPredictor
 
 
@@ -24,10 +23,11 @@ def mock_predictor() -> MagicMock:
         "create_time": "2024-01-01T00:00:00Z",
         "labels": {},
     }
-    mock.predict.return_value = [{
-        "prediction": 1,
-        "probabilities": {"0": 0.1, "1": 0.7, "2": 0.2},
-    }]
+    mock.predict.return_value = [
+        {
+            "prediction": 1,
+        }
+    ]
     return mock
 
 
@@ -43,21 +43,25 @@ def mock_predictor_not_loaded() -> MagicMock:
 @pytest.fixture
 def test_client(mock_predictor: MagicMock):
     """Create Litestar test client with mocked predictor."""
-    with patch("src.serving.app.VertexAIPredictor", return_value=mock_predictor):
-        with patch.object(mock_predictor, "load_model"):
-            app = create_app()
-            with TestClient(app) as client:
-                yield client
+    with (
+        patch("src.serving.app.VertexAIPredictor", return_value=mock_predictor),
+        patch.object(mock_predictor, "load_model"),
+    ):
+        app = create_app()
+        with TestClient(app) as client:
+            yield client
 
 
 @pytest.fixture
 def test_client_no_model(mock_predictor_not_loaded: MagicMock):
     """Create test client without loaded model."""
-    with patch("src.serving.app.VertexAIPredictor", return_value=mock_predictor_not_loaded):
-        with patch.object(mock_predictor_not_loaded, "load_model"):
-            app = create_app()
-            with TestClient(app) as client:
-                yield client
+    with (
+        patch("src.serving.app.VertexAIPredictor", return_value=mock_predictor_not_loaded),
+        patch.object(mock_predictor_not_loaded, "load_model"),
+    ):
+        app = create_app()
+        with TestClient(app) as client:
+            yield client
 
 
 class TestHealthEndpoint:
@@ -73,9 +77,7 @@ class TestHealthEndpoint:
         assert data["model_loaded"] is True
         assert data["model_name"] == "test-model-v1"
 
-    def test_health_check_without_model(
-        self, test_client_no_model: TestClient
-    ) -> None:
+    def test_health_check_without_model(self, test_client_no_model: TestClient) -> None:
         """Test health check without model."""
         response = test_client_no_model.get("/health")
 
@@ -108,12 +110,12 @@ class TestPredictBatchEndpoint:
         """Test successful batch prediction."""
         # Setup mock to return 3 predictions
         mock_predictor.predict.return_value = [
-            {"prediction": 1, "probabilities": {"0": 0.1, "1": 0.7, "2": 0.2}},
-            {"prediction": 0, "probabilities": {"0": 0.8, "1": 0.1, "2": 0.1}},
-            {"prediction": 2, "probabilities": {"0": 0.1, "1": 0.2, "2": 0.7}},
+            {"prediction": 1},
+            {"prediction": 0},
+            {"prediction": 2},
         ]
 
-        features = [{col: 0.0 for col in PRE_CAMPAIGN_FEATURES} for _ in range(3)]
+        features = [dict.fromkeys(PRE_CAMPAIGN_FEATURES, 0.0) for _ in range(3)]
         payload = {"predictions": features}
 
         response = test_client.post("/predict/batch", json=payload)
@@ -129,10 +131,10 @@ class TestPredictBatchEndpoint:
     ) -> None:
         """Test batch prediction with single sample."""
         mock_predictor.predict.return_value = [
-            {"prediction": 1, "probabilities": {"0": 0.1, "1": 0.7, "2": 0.2}},
+            {"prediction": 1},
         ]
 
-        features = [{col: 0.0 for col in PRE_CAMPAIGN_FEATURES}]
+        features = [dict.fromkeys(PRE_CAMPAIGN_FEATURES, 0.0)]
         payload = {"predictions": features}
 
         response = test_client.post("/predict/batch", json=payload)
@@ -142,22 +144,18 @@ class TestPredictBatchEndpoint:
         data = response.json()
         assert len(data["predictions"]) == 1
 
-    def test_predict_batch_exceeds_max_size(
-        self, test_client: TestClient
-    ) -> None:
+    def test_predict_batch_exceeds_max_size(self, test_client: TestClient) -> None:
         """Test batch prediction fails when exceeding max size."""
-        features = [{col: 0.0 for col in PRE_CAMPAIGN_FEATURES} for _ in range(101)]
+        features = [dict.fromkeys(PRE_CAMPAIGN_FEATURES, 0.0) for _ in range(101)]
         payload = {"predictions": features}
 
         response = test_client.post("/predict/batch", json=payload)
 
         assert response.status_code == 400
 
-    def test_predict_batch_without_model(
-        self, test_client_no_model: TestClient
-    ) -> None:
+    def test_predict_batch_without_model(self, test_client_no_model: TestClient) -> None:
         """Test batch prediction fails without loaded model."""
-        features = [{col: 0.0 for col in PRE_CAMPAIGN_FEATURES}]
+        features = [dict.fromkeys(PRE_CAMPAIGN_FEATURES, 0.0)]
         payload = {"predictions": features}
 
         response = test_client_no_model.post("/predict/batch", json=payload)
@@ -168,12 +166,10 @@ class TestPredictBatchEndpoint:
 class TestPredictDemoEndpoint:
     """Tests for /predict/demo endpoint."""
 
-    def test_predict_demo_success(
-        self, test_client: TestClient, mock_predictor: MagicMock
-    ) -> None:
+    def test_predict_demo_success(self, test_client: TestClient, mock_predictor: MagicMock) -> None:
         """Test demo prediction returns valid response."""
         mock_predictor.predict.return_value = [
-            {"prediction": 1, "probabilities": {"0": 0.1, "1": 0.7, "2": 0.2}},
+            {"prediction": 1},
         ]
 
         response = test_client.get("/predict/demo")
@@ -181,11 +177,8 @@ class TestPredictDemoEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert "prediction" in data
-        assert "probabilities" in data
 
-    def test_predict_demo_without_model(
-        self, test_client_no_model: TestClient
-    ) -> None:
+    def test_predict_demo_without_model(self, test_client_no_model: TestClient) -> None:
         """Test demo prediction fails without model."""
         response = test_client_no_model.get("/predict/demo")
 
@@ -206,9 +199,7 @@ class TestModelInfoEndpoint:
         assert "display_name" in data
         assert data["display_name"] == "test-model-v1"
 
-    def test_get_model_info_without_model(
-        self, test_client_no_model: TestClient
-    ) -> None:
+    def test_get_model_info_without_model(self, test_client_no_model: TestClient) -> None:
         """Test model info fails without loaded model."""
         response = test_client_no_model.get("/model/info")
 

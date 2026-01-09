@@ -4,8 +4,8 @@
     "project_id": "test-project",
     "region": "europe-west3",
     "dataset_id": "test-dataset",
-    "feature_table_id": "pre_campaign_features",
-    "target_table_id": "post_campaign_targets"
+    "feature_table_id": "mart_features",
+    "target_table_id": "mart_targets"
   },
   "training": {
     "test_size": 0.20,

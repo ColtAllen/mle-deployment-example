@@ -1,7 +1,5 @@
 """Data writing utilities for BigQuery."""
 
-from datetime import datetime
-
 import pandas as pd
 from google.cloud import bigquery
 from loguru import logger

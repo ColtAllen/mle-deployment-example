@@ -14,17 +14,17 @@ from src.training.config import CatBoostConfig, TrainingConfig
 class GCPConfig(msgspec.Struct):
     """GCP resource configuration."""
 
-    project_id: str = "customer-profitability"
+    project_id: str = "colt-allen-code-challenge"
     region: str = "europe-west3"
-    dataset_id: str = "raw"
-    feature_table_id: str = "pre_campaign_features"
-    target_table_id: str = "post_campaign_targets"
+    dataset_id: str = "bq_code_challenge"
+    feature_table_id: str = "mart_features"
+    target_table_id: str = "mart_targets"
 
 
 class VertexAIConfig(msgspec.Struct):
     """Vertex AI experiment configuration."""
 
-    experiment_name: str = "customer-profitability"
+    experiment_name: str = "code-challenge-catboost"
     staging_bucket: str = ""
     model_id: str = ""
 
@@ -67,8 +67,8 @@ def load_config(path: str = "config.json") -> Settings:
     if not config_path.exists():
         return Settings()
 
-    with open(config_path, "rb") as f:
-        return msgspec.json.decode(f.read(), type=Settings)
+    with config_path.open("rb") as f:
+        return msgspec.json.decode(f.read(), type=Settings)  # type: ignore[no-any-return]
 
 
 def get_config() -> Settings:

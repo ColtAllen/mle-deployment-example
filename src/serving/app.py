@@ -9,8 +9,8 @@ from litestar.di import Provide
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR, HTTP_503_SERVICE_UNAVAILABLE
 from loguru import logger
 
-from src.common.exceptions import ModelNotFoundError, PredictionError
 from src.config import Settings, get_settings
+from src.serving.exceptions import ModelNotFoundError, PredictionError
 from src.serving.predictor import VertexAIPredictor
 from src.serving.routes.health import HealthController
 from src.serving.routes.model_info import ModelInfoController
@@ -49,7 +49,7 @@ def create_app(settings: Settings | None = None) -> Litestar:
     settings = settings or get_settings()
 
     @asynccontextmanager
-    async def lifespan(app: Litestar) -> AsyncGenerator[None, None]:
+    async def lifespan(app: Litestar) -> AsyncGenerator[None]:
         """Load model on startup."""
         global _predictor
         logger.info("Starting application...")

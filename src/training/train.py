@@ -40,16 +40,13 @@ def load_training_data(
 
         return features, target
 
-    # Load from BigQuery using backticks to prevent SQL injection
-    feature_table = f"`{project_id}.{dataset_id}.{feature_table_id}`"
-    target_table = f"`{project_id}.{dataset_id}.{target_table_id}`"
-
     try:
-        features_query = f"SELECT * FROM {feature_table}"
-        target_query = f"SELECT {target_column} FROM {target_table}"
+        dataset_ref = bigquery.DatasetReference(project_id, dataset_id)
+        feature_table_ref = bigquery.TableReference(dataset_ref, feature_table_id)
+        target_table_ref = bigquery.TableReference(dataset_ref, target_table_id)
 
-        features = bq_client.query(features_query).to_dataframe()
-        target = bq_client.query(target_query).to_dataframe()[target_column].copy()
+        features = bq_client.list_rows(feature_table_ref).to_dataframe()
+        target = bq_client.list_rows(target_table_ref).to_dataframe()[target_column].copy()
 
         logger.info(f"Loaded {len(features)} feature rows, {len(target)} target rows from BigQuery")
         return features, target

@@ -13,14 +13,13 @@ from unittest.mock import MagicMock
 import pandas as pd
 import pytest
 
-from src.common.constants import (
+from src.config import Settings, load_config
+from src.serving.constants import (
     CATEGORICAL_FEATURES,
     PRE_CAMPAIGN_FEATURES,
     TARGET_CLASSES,
 )
-from src.common.schemas import PredictionRequest
-from src.config import Settings, load_config
-
+from src.serving.schemas import PredictionRequest
 
 # Paths
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
@@ -162,8 +161,8 @@ def anyio_backend() -> str:
 
 def pytest_configure(config: Any) -> None:
     """Configure pytest with custom markers."""
-    config.addinivalue_line("markers", "slow: marks tests as slow (deselect with '-m \"not slow\"')")
     config.addinivalue_line(
-        "markers", "integration: marks tests as integration tests"
+        "markers", "slow: marks tests as slow (deselect with '-m \"not slow\"')"
     )
+    config.addinivalue_line("markers", "integration: marks tests as integration tests")
     config.addinivalue_line("markers", "unit: marks tests as unit tests")

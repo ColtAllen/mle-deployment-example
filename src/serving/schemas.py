@@ -1,10 +1,8 @@
 """msgspec schemas for the serving module."""
 
-from typing import Any
-
 import msgspec
 
-from src.common.constants import PRE_CAMPAIGN_FEATURES
+from src.serving.constants import PRE_CAMPAIGN_FEATURES
 
 
 class PredictionRequest(msgspec.Struct):
@@ -29,7 +27,11 @@ class PredictionResponse(msgspec.Struct):
     """Minimal prediction response."""
 
     prediction: int
-    probabilities: dict[str, float]
+    # TODO: consider adding these
+    # interpretation: str
+    # model_version: str
+    # timestamp: datetime = msgspec.field(default_factory=datetime.utcnow)
+    # input_sample: dict[str, float]
 
 
 class BatchPredictionRequest(msgspec.Struct):

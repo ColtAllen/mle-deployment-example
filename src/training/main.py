@@ -3,7 +3,7 @@
 import argparse
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -11,7 +11,7 @@ from google.cloud import aiplatform, bigquery
 from loguru import logger
 from sklearn.metrics import accuracy_score
 
-from src.config import Settings, load_config
+from src.config import load_config
 from src.training.train import (
     fit_model,
     k_fold_cross_validation,
@@ -22,9 +22,7 @@ from src.training.train import (
 
 def parse_args() -> argparse.Namespace:
     """Parse command line arguments."""
-    parser = argparse.ArgumentParser(
-        description="Train customer profitability prediction model"
-    )
+    parser = argparse.ArgumentParser(description="Train customer profitability prediction model")
     parser.add_argument(
         "--config",
         type=str,
@@ -153,7 +151,7 @@ def main() -> int:
     min_profit_lift = args.min_profit_lift or settings.training.min_profit_lift
 
     # Generate version if not provided
-    version = args.version or datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    version = args.version or datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     run_name = f"training-{version}"
 
     logger.info(f"Starting training run: {run_name}")
@@ -208,7 +206,7 @@ def main() -> int:
     # Evaluate
     y_pred = model.predict(pool).flatten().astype(int)
     accuracy = accuracy_score(target, y_pred)
-    profit_metrics = calculate_profit_metrics(target.values, y_pred)
+    profit_metrics = calculate_profit_metrics(target.to_numpy(), y_pred)
 
     logger.info(f"Accuracy: {accuracy:.4f}")
     logger.info(f"Profit lift: {profit_metrics['profit_lift']:.2f}")

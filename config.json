@@ -1,11 +1,11 @@
 {
   "env": "local",
   "gcp": {
-    "project_id": "customer-profitability",
+    "project_id": "colt-allen-code-challenge",
     "region": "europe-west3",
-    "dataset_id": "raw",
-    "feature_table_id": "pre_campaign_features",
-    "target_table_id": "post_campaign_targets"
+    "dataset_id": "bq_code_challenge",
+    "feature_table_id": "mart_features",
+    "target_table_id": "mart_targets"
   },
   "training": {
     "test_size": 0.20,
@@ -23,7 +23,7 @@
     "random_seed": 42
   },
   "vertex_ai": {
-    "experiment_name": "customer-profitability",
+    "experiment_name": "code-challenge-catboost",
     "staging_bucket": "",
     "model_id": ""
   }

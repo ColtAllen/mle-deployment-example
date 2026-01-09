@@ -6,7 +6,7 @@ from pathlib import Path
 from litestar import Controller, get, post
 from litestar.exceptions import ClientException
 
-from src.common.exceptions import ModelNotFoundError
+from src.serving.exceptions import ModelNotFoundError
 from src.serving.predictor import VertexAIPredictor
 from src.serving.schemas import BatchPredictionRequest, BatchPredictionResponse, PredictionResponse
 

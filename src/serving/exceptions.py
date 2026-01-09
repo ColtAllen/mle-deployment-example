@@ -39,28 +39,6 @@ class DataValidationError(PipelineError):
         self.invalid_fields = invalid_fields or []
 
 
-class RegistryError(PipelineError):
-    """Raised when model registry operations fail."""
-
-    def __init__(self, operation: str, message: str, details: dict | None = None) -> None:
-        super().__init__(f"Registry {operation} failed: {message}", details)
-        self.operation = operation
-
-
-class TrainingError(PipelineError):
-    """Raised when model training fails."""
-
-    def __init__(self, message: str, details: dict | None = None) -> None:
-        super().__init__(f"Training failed: {message}", details)
-
-
-class DriftDetectionError(PipelineError):
-    """Raised when drift detection fails."""
-
-    def __init__(self, message: str, details: dict | None = None) -> None:
-        super().__init__(f"Drift detection failed: {message}", details)
-
-
 class ConfigurationError(PipelineError):
     """Raised when configuration is invalid or missing."""
 

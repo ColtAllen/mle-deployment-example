@@ -9,9 +9,9 @@ from catboost import CatBoostClassifier
 from google.cloud import aiplatform, storage
 from loguru import logger
 
-from src.common.constants import PRE_CAMPAIGN_FEATURES
-from src.common.exceptions import ModelNotFoundError, PredictionError
 from src.config import Settings
+from src.serving.constants import PRE_CAMPAIGN_FEATURES
+from src.serving.exceptions import ModelNotFoundError, PredictionError
 
 
 class VertexAIPredictor:
@@ -94,6 +94,7 @@ class VertexAIPredictor:
             df = pd.DataFrame(features_list)
             df = df[PRE_CAMPAIGN_FEATURES]
 
+            assert self._model is not None
             predictions = self._model.predict(df).flatten().astype(int).tolist()
             probabilities = self._model.predict_proba(df).tolist()
 

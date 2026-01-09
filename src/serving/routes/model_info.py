@@ -2,7 +2,7 @@
 
 from litestar import Controller, get
 
-from src.common.exceptions import ModelNotFoundError
+from src.serving.exceptions import ModelNotFoundError
 from src.serving.predictor import VertexAIPredictor
 from src.serving.schemas import ModelInfoResponse
 

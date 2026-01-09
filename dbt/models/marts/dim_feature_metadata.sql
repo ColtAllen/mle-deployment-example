@@ -11,9 +11,10 @@
     - Top 10 SHAP features: c_2, c_4, g1_1, c_26, g2_1, c_22, g2_16, g2_13, c_3, g2_9
     - Target distribution and unalikeability coefficient
 
-    RETRAIN_FLAG is set to FALSE by default.
-    After a model retrain, update the most recent batch to RETRAIN_FLAG = TRUE
-    to establish it as the new baseline for drift comparison.
+    RETRAIN_FLAG logic:
+    - Auto-set to TRUE if only 1 batch exists (first run baseline)
+    - Set to FALSE for subsequent batches
+    - After model retrain, manually UPDATE the latest batch to RETRAIN_FLAG = TRUE
 */
 
 {% set monitored_features = var('top_shap_features', ['c_2', 'c_4', 'g1_1', 'c_26', 'g2_1', 'c_22', 'g2_16', 'g2_13', 'c_3', 'g2_9']) %}
@@ -76,6 +77,12 @@ target_unalikeability AS (
     FROM target_distribution
 ),
 
+-- Count distinct batches to auto-set baseline on first run
+batch_count AS (
+    SELECT COUNT(DISTINCT LOAD_TIMESTAMP) AS num_batches
+    FROM source
+),
+
 -- Combine feature stats with target stats
 final AS (
     SELECT
@@ -91,10 +98,12 @@ final AS (
         td.target_1_pct,
         td.target_2_pct,
         tu.unalikeability,
-        FALSE AS RETRAIN_FLAG  -- Default to FALSE; set TRUE on baseline after retrain
+        -- Auto-set RETRAIN_FLAG = TRUE if this is the only batch (first run)
+        CASE WHEN bc.num_batches = 1 THEN TRUE ELSE FALSE END AS RETRAIN_FLAG
     FROM feature_stats fs
     LEFT JOIN target_distribution td ON fs.LOAD_TIMESTAMP = td.LOAD_TIMESTAMP
     LEFT JOIN target_unalikeability tu ON fs.LOAD_TIMESTAMP = tu.LOAD_TIMESTAMP
+    CROSS JOIN batch_count bc
 )
 
 SELECT * FROM final
