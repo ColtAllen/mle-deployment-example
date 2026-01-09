@@ -27,6 +27,7 @@ def generate_data(
     original = pd.read_csv(source_path)
 
     # Bootstrap sample each column independently
+    # TODO: use instead https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.sample.html
     data = {
         col: rng.choice(original[col].values, size=n_samples, replace=True)
         for col in original.columns

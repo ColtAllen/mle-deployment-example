@@ -1,46 +1,31 @@
 """Health check endpoints."""
 
-from fastapi import APIRouter, Request
+from litestar import Controller, get
 
-from src.common.schemas import HealthResponse
-
-router = APIRouter()
-
-
-@router.get(
-    "/health",
-    response_model=HealthResponse,
-    summary="Health Check",
-    description="Check API and model health status.",
-)
-async def health_check(request: Request) -> HealthResponse:
-    """
-    Health check endpoint.
-
-    Returns current health status including:
-    - API status
-    - Model loaded state
-    - Model version (if loaded)
-    """
-    predictor = request.app.state.predictor
-
-    return HealthResponse(
-        status="healthy",
-        model_loaded=predictor.is_loaded,
-        model_version=predictor.version,
-    )
+from src.serving.predictor import VertexAIPredictor
+from src.serving.schemas import HealthResponse
 
 
-@router.get(
-    "/",
-    summary="Root",
-    description="API root endpoint with basic info.",
-)
-async def root() -> dict:
-    """Root endpoint with API info."""
-    return {
-        "name": "Customer Profitability Prediction API",
-        "version": "1.0.0",
-        "docs": "/docs",
-        "health": "/health",
-    }
+class HealthController(Controller):
+    """Health check endpoints."""
+
+    path = ""
+
+    @get("/")
+    async def root(self) -> dict:
+        """Root endpoint with API info."""
+        return {
+            "name": "Customer Profitability Prediction API",
+            "version": "2.0.0",
+            "docs": "/schema",
+            "health": "/health",
+        }
+
+    @get("/health")
+    async def health(self, predictor: VertexAIPredictor) -> HealthResponse:
+        """Health check endpoint."""
+        return HealthResponse(
+            status="healthy" if predictor.is_loaded else "degraded",
+            model_loaded=predictor.is_loaded,
+            model_name=predictor.model_name,
+        )

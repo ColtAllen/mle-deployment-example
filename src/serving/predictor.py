@@ -1,290 +1,105 @@
-"""Model prediction service."""
+"""Simplified model prediction service using Vertex AI."""
 
 import tempfile
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pandas as pd
 from catboost import CatBoostClassifier
+from google.cloud import aiplatform, storage
 from loguru import logger
 
-from src.common.constants import (
-    CATEGORICAL_FEATURES,
-    PRE_CAMPAIGN_FEATURES,
-    PROFIT_PAYOFFS,
-    TARGET_CLASSES,
-)
+from src.common.constants import PRE_CAMPAIGN_FEATURES
 from src.common.exceptions import ModelNotFoundError, PredictionError
-from src.common.schemas import ModelMetadata, PredictionRequest, PredictionResponse
 from src.config import Settings
-from src.training.registry import ModelRegistry
 
 
-class ModelPredictor:
-    """Service for loading models and making predictions."""
+class VertexAIPredictor:
+    """Predictor that loads models from Vertex AI Model Registry."""
 
-    def __init__(
-        self,
-        settings: Settings | None = None,
-        model_version: str | None = None,
-    ) -> None:
-        """
-        Initialize predictor.
-
-        Args:
-            settings: Application settings
-            model_version: Specific model version to load (default: latest)
-        """
-        self.settings = settings or Settings()
-        self.requested_version = model_version
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
         self._model: CatBoostClassifier | None = None
-        self._metadata: ModelMetadata | None = None
-        self._registry: ModelRegistry | None = None
-
-    @property
-    def registry(self) -> ModelRegistry:
-        """Lazy-initialize model registry."""
-        if self._registry is None:
-            self._registry = ModelRegistry(settings=self.settings)
-        return self._registry
-
-    @property
-    def model(self) -> CatBoostClassifier:
-        """Get loaded model, loading if necessary."""
-        if self._model is None:
-            self.load_model()
-        return self._model  # type: ignore
-
-    @property
-    def metadata(self) -> ModelMetadata | None:
-        """Get model metadata."""
-        return self._metadata
+        self._metadata: dict[str, Any] = {}
 
     @property
     def is_loaded(self) -> bool:
-        """Check if model is loaded."""
         return self._model is not None
 
     @property
-    def version(self) -> str | None:
-        """Get loaded model version."""
-        return self._metadata.version if self._metadata else None
+    def model_name(self) -> str | None:
+        return self._metadata.get("display_name")
 
-    def load_model(self, version: str | None = None) -> None:
-        """
-        Load model from registry.
+    @property
+    def metadata(self) -> dict[str, Any]:
+        return self._metadata
 
-        Args:
-            version: Model version to load (default: latest or requested_version)
-        """
-        version = version or self.requested_version
-
+    def load_model(self) -> None:
+        """Load model from Vertex AI Model Registry."""
         try:
-            logger.info(f"Loading model version: {version or 'latest'}")
+            aiplatform.init(
+                project=self.settings.gcp_project,
+                location=self.settings.gcp_region,
+            )
 
-            # Get model path from registry
-            model_path = self.registry.get_model_path(version)
-            logger.info(f"Model path: {model_path}")
+            model = aiplatform.Model(self.settings.vertex_ai_model_resource)
+            logger.info(f"Loading model: {model.display_name}")
 
-            # Download model to temp file
-            with tempfile.NamedTemporaryFile(suffix=".cbm", delete=False) as f:
-                local_path = f.name
+            with tempfile.TemporaryDirectory() as tmpdir:
+                local_path = Path(tmpdir) / "model.cbm"
+                self._download_artifact(model.artifact_uri, local_path)
 
-            actual_version = version or self.registry.get_latest_version()
-            self.registry.download_model(actual_version, local_path)
+                self._model = CatBoostClassifier()
+                self._model.load_model(str(local_path))
 
-            # Load model
-            self._model = CatBoostClassifier()
-            self._model.load_model(local_path)
-
-            # Load metadata
-            self._metadata = self.registry.get_metadata(actual_version)
-
-            # Cleanup temp file
-            Path(local_path).unlink(missing_ok=True)
-
-            logger.info(f"Model loaded successfully: {self._metadata.version}")
-
-        except ModelNotFoundError:
-            raise
-        except Exception as e:
-            logger.error(f"Failed to load model: {e}")
-            raise ModelNotFoundError(version or "latest") from e
-
-    def load_model_from_path(self, path: str | Path) -> None:
-        """
-        Load model directly from file path.
-
-        Useful for testing and local development.
-
-        Args:
-            path: Path to model file
-        """
-        logger.info(f"Loading model from path: {path}")
-        self._model = CatBoostClassifier()
-        self._model.load_model(str(path))
-
-        # Create minimal metadata
-        from datetime import datetime, timezone
-
-        self._metadata = ModelMetadata(
-            version="local",
-            created_at=datetime.now(timezone.utc),
-            accuracy=0.0,
-            profit_lift=0.0,
-            profitable_targeting_accuracy=0.0,
-            training_rows=0,
-            test_rows=0,
-            model_path=str(path),
-            metadata_path="",
-        )
-
-        logger.info("Local model loaded successfully")
-
-    def predict(self, request: PredictionRequest) -> PredictionResponse:
-        """
-        Make prediction for a single request.
-
-        Args:
-            request: Prediction request with 67 features
-
-        Returns:
-            PredictionResponse with prediction and probabilities
-        """
-        try:
-            # Convert request to feature array
-            features_dict = request.to_feature_dict()
-            features_df = pd.DataFrame([features_dict])
-
-            # Ensure correct column order
-            features_df = features_df[PRE_CAMPAIGN_FEATURES]
-
-            # Make prediction
-            prediction = int(self.model.predict(features_df)[0])
-            probabilities = self.model.predict_proba(features_df)[0]
-
-            # Format probabilities
-            proba_dict = {
-                str(i): float(p) for i, p in enumerate(probabilities)
+            self._metadata = {
+                "display_name": model.display_name,
+                "resource_name": model.resource_name,
+                "version_id": model.version_id,
+                "create_time": model.create_time.isoformat() if model.create_time else None,
+                "labels": dict(model.labels) if model.labels else {},
             }
 
-            # Generate interpretation
-            interpretation = self._generate_interpretation(prediction, probabilities)
+            logger.info(f"Model loaded: {model.display_name}")
 
-            # Calculate expected profit
-            expected_profit = self._calculate_expected_profit(probabilities)
+        except Exception as e:
+            logger.error(f"Failed to load model: {e}")
+            raise ModelNotFoundError(self.settings.vertex_ai_model_id) from e
 
-            return PredictionResponse(
-                prediction=prediction,
-                probabilities=proba_dict,
-                interpretation=interpretation,
-                expected_profit=expected_profit,
-                model_version=self.version or "unknown",
-            )
+    def _download_artifact(self, gcs_uri: str, local_path: Path) -> None:
+        """Download model artifact from GCS."""
+        parts = gcs_uri.replace("gs://", "").split("/", 1)
+        bucket_name = parts[0]
+        blob_path = parts[1] if len(parts) > 1 else ""
+
+        if not blob_path.endswith(".cbm"):
+            blob_path = f"{blob_path}/model.cbm"
+
+        client = storage.Client(project=self.settings.gcp_project)
+        bucket = client.bucket(bucket_name)
+        blob = bucket.blob(blob_path)
+        blob.download_to_filename(str(local_path))
+
+    def predict(self, features_list: list[dict[str, float]]) -> list[dict[str, Any]]:
+        """Make predictions for a batch of feature dictionaries."""
+        if not self.is_loaded:
+            raise PredictionError("Model not loaded")
+
+        try:
+            df = pd.DataFrame(features_list)
+            df = df[PRE_CAMPAIGN_FEATURES]
+
+            predictions = self._model.predict(df).flatten().astype(int).tolist()
+            probabilities = self._model.predict_proba(df).tolist()
+
+            return [
+                {
+                    "prediction": pred,
+                    "probabilities": {str(i): float(p) for i, p in enumerate(proba)},
+                }
+                for pred, proba in zip(predictions, probabilities, strict=True)
+            ]
 
         except Exception as e:
             logger.error(f"Prediction failed: {e}")
             raise PredictionError(str(e)) from e
-
-    def predict_batch(
-        self, requests: list[PredictionRequest]
-    ) -> list[PredictionResponse]:
-        """
-        Make predictions for multiple requests.
-
-        Args:
-            requests: List of prediction requests
-
-        Returns:
-            List of prediction responses
-        """
-        return [self.predict(request) for request in requests]
-
-    def predict_from_dict(self, features: dict[str, float]) -> PredictionResponse:
-        """
-        Make prediction from a feature dictionary.
-
-        Args:
-            features: Dict mapping feature names to values
-
-        Returns:
-            PredictionResponse
-        """
-        request = PredictionRequest(**features)
-        return self.predict(request)
-
-    def _generate_interpretation(
-        self, prediction: int, probabilities: np.ndarray
-    ) -> str:
-        """Generate human-readable interpretation."""
-        class_name = TARGET_CLASSES[prediction]
-        confidence = probabilities[prediction] * 100
-
-        if prediction == 0:
-            return (
-                f"Neither group is predicted to be profitable "
-                f"({confidence:.1f}% confidence). Recommend not targeting."
-            )
-        else:
-            return (
-                f"{class_name.replace('_', ' ').title()} is predicted to be most profitable "
-                f"({confidence:.1f}% confidence)."
-            )
-
-    def _calculate_expected_profit(self, probabilities: np.ndarray) -> float:
-        """
-        Calculate expected profit based on probability distribution.
-
-        Assumes optimal decision-making based on probabilities.
-        """
-        # Probability of each class
-        p_neither = probabilities[0]
-        p_group1 = probabilities[1]
-        p_group2 = probabilities[2]
-
-        # Expected profit if we predict class 0 (don't target)
-        ev_predict_0 = (
-            p_neither * PROFIT_PAYOFFS["neither_skipped"]
-            + p_group1 * PROFIT_PAYOFFS["neither_skipped"]
-            + p_group2 * PROFIT_PAYOFFS["neither_skipped"]
-        )
-
-        # Expected profit if we predict class 1 (target group 1)
-        ev_predict_1 = (
-            p_neither * PROFIT_PAYOFFS["neither_targeted"]
-            + p_group1 * PROFIT_PAYOFFS["correct_target"]
-            + p_group2 * PROFIT_PAYOFFS["wrong_target"]
-        )
-
-        # Expected profit if we predict class 2 (target group 2)
-        ev_predict_2 = (
-            p_neither * PROFIT_PAYOFFS["neither_targeted"]
-            + p_group1 * PROFIT_PAYOFFS["wrong_target"]
-            + p_group2 * PROFIT_PAYOFFS["correct_target"]
-        )
-
-        # Return expected profit from optimal decision
-        return max(ev_predict_0, ev_predict_1, ev_predict_2)
-
-    def get_feature_importance(self) -> dict[str, float]:
-        """Get feature importance from loaded model."""
-        if not self.is_loaded:
-            raise PredictionError("Model not loaded")
-
-        importance = self.model.get_feature_importance()
-        return dict(zip(PRE_CAMPAIGN_FEATURES, importance))
-
-    def health_check(self) -> dict[str, Any]:
-        """
-        Perform health check.
-
-        Returns:
-            Health status dict
-        """
-        return {
-            "model_loaded": self.is_loaded,
-            "model_version": self.version,
-            "accuracy": self._metadata.accuracy if self._metadata else None,
-            "profit_lift": self._metadata.profit_lift if self._metadata else None,
-        }

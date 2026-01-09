@@ -13,12 +13,14 @@ dependencies = [
     "mlflow>=2.10",
 
     # API & Serving
-    "fastapi>=0.109",
+    "litestar>=2.5",
+    "msgspec>=0.18",
     "uvicorn[standard]>=0.27",
     "pydantic>=2.6",
     "pydantic-settings>=2.1",
 
     # GCP Integration
+    "google-cloud-aiplatform>=1.40",
     "google-cloud-bigquery>=3.17",
     "google-cloud-storage>=2.14",
     "google-cloud-secret-manager>=2.18",

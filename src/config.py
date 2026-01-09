@@ -73,14 +73,14 @@ class Settings(BaseSettings):
         description="GCS bucket for data files (auto-generated if empty)",
     )
 
-    # Model Registry
-    model_registry_path: str = Field(
-        default="models",
-        description="Path prefix in GCS bucket for models",
+    # Vertex AI Model Registry
+    vertex_ai_model_id: str = Field(
+        default="",
+        description="Vertex AI Model ID",
     )
-    model_version: str = Field(
-        default="latest",
-        description="Model version to load (or 'latest')",
+    vertex_ai_model_version: str = Field(
+        default="",
+        description="Vertex AI Model version (empty for default)",
     )
 
     # API Configuration
@@ -141,6 +141,13 @@ class Settings(BaseSettings):
         """Check if running in production environment."""
         return self.env == "prod"
 
+    @property
+    def vertex_ai_model_resource(self) -> str:
+        """Get full Vertex AI model resource name."""
+        if not self.vertex_ai_model_id:
+            raise ValueError("vertex_ai_model_id must be set")
+        return f"projects/{self.gcp_project}/locations/{self.gcp_region}/models/{self.vertex_ai_model_id}"
+
     def get_bq_table_id(self, dataset: str, table: str) -> str:
         """Get fully qualified BigQuery table ID."""
         return f"{self.gcp_project}.{dataset}.{table}"
@@ -157,5 +164,5 @@ def get_settings() -> Settings:
 
 # Convenience function for dependency injection
 def get_config() -> Settings:
-    """Get settings instance (for FastAPI dependency injection)."""
+    """Get settings instance (for dependency injection)."""
     return get_settings()
