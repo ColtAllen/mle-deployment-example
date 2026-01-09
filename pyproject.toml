@@ -27,8 +27,8 @@ dependencies = [
     "db-dtypes>=1.2",
 
     # Feature Engineering
-    "dbt-core>=1.7",
-    "dbt-bigquery>=1.7",
+    "dbt-core>=1.11",
+    "dbt-bigquery>=1.11",
 
     # Monitoring
     "evidently>=0.4",
