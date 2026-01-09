@@ -95,11 +95,11 @@ class TestLoadFromBigQuery:
     def test_load_from_bigquery_with_client(self) -> None:
         """Test loading from BigQuery with provided client."""
         mock_client = MagicMock()
-        mock_query_job = MagicMock()
+        mock_row_iterator = MagicMock()
         expected_df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
 
-        mock_client.query.return_value = mock_query_job
-        mock_query_job.to_dataframe.return_value = expected_df
+        mock_client.list_rows.return_value = mock_row_iterator
+        mock_row_iterator.to_dataframe.return_value = expected_df
 
         result = load_from_bigquery(
             project_id="test-project",
@@ -110,18 +110,18 @@ class TestLoadFromBigQuery:
 
         assert isinstance(result, pd.DataFrame)
         assert len(result) == 2
-        mock_client.query.assert_called_once()
+        mock_client.list_rows.assert_called_once()
 
     def test_load_from_bigquery_creates_client(self) -> None:
         """Test that client is created if not provided."""
-        mock_query_job = MagicMock()
+        mock_row_iterator = MagicMock()
         expected_df = pd.DataFrame({"a": [1, 2]})
-        mock_query_job.to_dataframe.return_value = expected_df
+        mock_row_iterator.to_dataframe.return_value = expected_df
 
         with patch("src.data_etl.loader.bigquery.Client") as mock_client_class:
             mock_client = MagicMock()
             mock_client_class.return_value = mock_client
-            mock_client.query.return_value = mock_query_job
+            mock_client.list_rows.return_value = mock_row_iterator
 
             result = load_from_bigquery(
                 project_id="test-project",

@@ -101,7 +101,6 @@ class TestLoadTrainingData:
     def test_load_from_bigquery_mode(self) -> None:
         """Test loading data from BigQuery (use_dbt=False)."""
         mock_client = MagicMock()
-        mock_query_job = MagicMock()
 
         features_df = pd.DataFrame(
             {
@@ -111,8 +110,12 @@ class TestLoadTrainingData:
         )
         targets_df = pd.DataFrame({"target": [0, 1, 2]})
 
-        mock_client.query.return_value = mock_query_job
-        mock_query_job.to_dataframe.side_effect = [features_df, targets_df]
+        # Mock list_rows to return different results for each call
+        mock_features_iterator = MagicMock()
+        mock_features_iterator.to_dataframe.return_value = features_df
+        mock_targets_iterator = MagicMock()
+        mock_targets_iterator.to_dataframe.return_value = targets_df
+        mock_client.list_rows.side_effect = [mock_features_iterator, mock_targets_iterator]
 
         features, target = load_training_data(
             bq_client=mock_client,
@@ -125,7 +128,7 @@ class TestLoadTrainingData:
 
         assert len(features) == 3
         assert len(target) == 3
-        assert mock_client.query.call_count == 2
+        assert mock_client.list_rows.call_count == 2
 
 
 class TestPreprocessTrainingData:

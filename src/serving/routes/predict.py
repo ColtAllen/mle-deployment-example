@@ -34,13 +34,7 @@ class PredictController(Controller):
         results = predictor.predict(data.predictions)
 
         return BatchPredictionResponse(
-            predictions=[
-                PredictionResponse(
-                    prediction=r["prediction"],
-                    probabilities=r["probabilities"],
-                )
-                for r in results
-            ]
+            predictions=[PredictionResponse(prediction=r["prediction"]) for r in results]
         )
 
     @get("/demo")
@@ -55,7 +49,4 @@ class PredictController(Controller):
         results = predictor.predict([demo_features])
         result = results[0]
 
-        return PredictionResponse(
-            prediction=result["prediction"],
-            probabilities=result["probabilities"],
-        )
+        return PredictionResponse(prediction=result["prediction"])

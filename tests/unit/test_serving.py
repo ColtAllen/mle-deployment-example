@@ -141,46 +141,37 @@ class TestVertexAIPredictor:
 
 
 class TestPredictionRequest:
-    """Tests for PredictionRequest schema in src.common.schemas."""
+    """Tests for PredictionRequest schema."""
 
     def test_valid_request(self) -> None:
         """Test creating valid request with all features."""
         features = dict.fromkeys(PRE_CAMPAIGN_FEATURES, 0.0)
-        request = PredictionRequest(**features)
+        request = PredictionRequest(features=features)
 
-        assert request.g1_1 == 0.0
-        assert len(request.to_feature_dict()) == 67
+        assert request.features["g1_1"] == 0.0
+        assert len(request.features) == 67
 
-    def test_to_feature_dict(self) -> None:
-        """Test conversion to feature dict."""
-        features = {col: float(i) for i, col in enumerate(PRE_CAMPAIGN_FEATURES)}
-        request = PredictionRequest(**features)
+    def test_missing_features_raises(self) -> None:
+        """Test that missing features raises ValueError."""
+        features = {"g1_1": 0.0}  # Missing most features
 
-        result = request.to_feature_dict()
+        with pytest.raises(ValueError, match="Missing required features"):
+            PredictionRequest(features=features)
 
-        assert len(result) == 67
-        assert result["g1_1"] == 0.0
-        assert result["c_27"] == 66.0
+    def test_extra_features_raises(self) -> None:
+        """Test that extra features raises ValueError."""
+        features = dict.fromkeys(PRE_CAMPAIGN_FEATURES, 0.0)
+        features["unknown_feature"] = 1.0
 
-    def test_to_feature_list(self) -> None:
-        """Test conversion to feature list."""
-        features = {col: float(i) for i, col in enumerate(PRE_CAMPAIGN_FEATURES)}
-        request = PredictionRequest(**features)
-
-        result = request.to_feature_list()
-
-        assert len(result) == 67
-        assert result[0] == 0.0
+        with pytest.raises(ValueError, match="Unknown features"):
+            PredictionRequest(features=features)
 
 
 class TestPredictionResponse:
-    """Tests for PredictionResponse schema in src.common.schemas."""
+    """Tests for PredictionResponse schema."""
 
     def test_valid_response(self) -> None:
         """Test creating valid response."""
-        response = PredictionResponse(
-            prediction=1,
-        )
+        response = PredictionResponse(prediction=1)
 
         assert response.prediction == 1
-        assert response.model_version == "v1.0.0"
