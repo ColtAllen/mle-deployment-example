@@ -5,8 +5,12 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 import pytest
 
-from src.data_etl.loader import generate_data, load_from_bigquery, load_from_csv
-from src.data_etl.writer import write_to_bigquery
+from src.data_etl.bigquery import (
+    generate_data,
+    load_from_bigquery,
+    load_from_csv,
+    write_to_bigquery,
+)
 
 
 class TestGenerateData:
@@ -14,7 +18,7 @@ class TestGenerateData:
 
     def test_generate_data_returns_dataframe(self) -> None:
         """Test that generate_data returns a DataFrame."""
-        with patch("src.data_etl.loader.pd.read_csv") as mock_read:
+        with patch("src.data_etl.bigquery.pd.read_csv") as mock_read:
             # Create mock source data
             mock_df = pd.DataFrame(
                 {
@@ -32,7 +36,7 @@ class TestGenerateData:
 
     def test_generate_data_reproducible_with_seed(self) -> None:
         """Test that data generation is reproducible with same seed."""
-        with patch("src.data_etl.loader.pd.read_csv") as mock_read:
+        with patch("src.data_etl.bigquery.pd.read_csv") as mock_read:
             mock_df = pd.DataFrame(
                 {
                     "g1_1": [1.0, 2.0, 3.0, 4.0, 5.0],
@@ -49,7 +53,7 @@ class TestGenerateData:
 
     def test_generate_data_different_with_different_seeds(self) -> None:
         """Test that different seeds produce different data."""
-        with patch("src.data_etl.loader.pd.read_csv") as mock_read:
+        with patch("src.data_etl.bigquery.pd.read_csv") as mock_read:
             mock_df = pd.DataFrame(
                 {
                     "g1_1": [1.0, 2.0, 3.0, 4.0, 5.0],
@@ -74,7 +78,7 @@ class TestLoadFromCsv:
         features_df = pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]})
         targets_df = pd.DataFrame({"target": [0, 1, 2]})
 
-        with patch("src.data_etl.loader.pd.read_csv") as mock_read:
+        with patch("src.data_etl.bigquery.pd.read_csv") as mock_read:
             mock_read.side_effect = [features_df, targets_df]
 
             features, target = load_from_csv(
@@ -118,7 +122,7 @@ class TestLoadFromBigQuery:
         expected_df = pd.DataFrame({"a": [1, 2]})
         mock_row_iterator.to_dataframe.return_value = expected_df
 
-        with patch("src.data_etl.loader.bigquery.Client") as mock_client_class:
+        with patch("src.data_etl.bigquery.bigquery.Client") as mock_client_class:
             mock_client = MagicMock()
             mock_client_class.return_value = mock_client
             mock_client.list_rows.return_value = mock_row_iterator
@@ -184,7 +188,7 @@ class TestWriteToBigQuery:
 
     def test_write_to_bigquery_creates_client(self) -> None:
         """Test that client is created if not provided."""
-        with patch("src.data_etl.writer.bigquery.Client") as mock_client_class:
+        with patch("src.data_etl.bigquery.bigquery.Client") as mock_client_class:
             mock_client = MagicMock()
             mock_client_class.return_value = mock_client
             mock_client.insert_rows_json.return_value = []

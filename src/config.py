@@ -1,6 +1,6 @@
 """Application configuration using msgspec.
 
-Loads configuration from config.json file.
+Loads configuration from config.yaml file.
 """
 
 from functools import lru_cache
@@ -8,6 +8,7 @@ from pathlib import Path
 
 import msgspec
 
+from src.data_etl.config import DataETLConfig
 from src.training.config import CatBoostConfig, TrainingConfig
 
 
@@ -30,13 +31,14 @@ class VertexAIConfig(msgspec.Struct):
 
 
 class Settings(msgspec.Struct):
-    """Application settings loaded from config.json."""
+    """Application settings loaded from config.yaml."""
 
     env: str = "local"
     gcp: GCPConfig = msgspec.field(default_factory=GCPConfig)
     training: TrainingConfig = msgspec.field(default_factory=TrainingConfig)
     catboost: CatBoostConfig = msgspec.field(default_factory=CatBoostConfig)
     vertex_ai: VertexAIConfig = msgspec.field(default_factory=VertexAIConfig)
+    data_etl: DataETLConfig = msgspec.field(default_factory=DataETLConfig)
 
     @property
     def is_local(self) -> bool:
@@ -54,11 +56,11 @@ class Settings(msgspec.Struct):
 
 
 @lru_cache
-def load_config(path: str = "config.json") -> Settings:
-    """Load config from JSON file.
+def load_config(path: str = "config.yaml") -> Settings:
+    """Load config from YAML file.
 
     Args:
-        path: Path to config.json file
+        path: Path to config.yaml file
 
     Returns:
         Settings instance with loaded configuration
@@ -68,7 +70,7 @@ def load_config(path: str = "config.json") -> Settings:
         return Settings()
 
     with config_path.open("rb") as f:
-        return msgspec.json.decode(f.read(), type=Settings)  # type: ignore[no-any-return]
+        return msgspec.yaml.decode(f.read(), type=Settings)  # type: ignore[no-any-return]
 
 
 def get_config() -> Settings:

@@ -1,0 +1,44 @@
+env: local
+
+gcp:
+  project_id: colt-allen-code-challenge
+  region: europe-west3
+  dataset_id: bq_code_challenge
+  feature_table_id: mart_features
+  target_table_id: mart_targets
+
+training:
+  test_size: 0.20
+  random_state: 38
+  categorical_features:
+  - c_5
+  - c_6
+  - c_7
+  - c_8
+  - c_24
+  cv_folds: 5
+  min_accuracy: 0.55
+  min_profit_lift: 5.0
+
+catboost:
+  iterations: 500
+  learning_rate: 0.03
+  depth: 6
+  l2_leaf_reg: 3.0
+  loss_function: MultiClass
+  eval_metric: Accuracy
+  early_stopping_rounds: 50
+  random_seed: 42
+  verbose: false
+  task_type: CPU
+  thread_count: -1
+
+vertex_ai:
+  experiment_name: code-challenge-catboost
+  staging_bucket: ''
+  model_id: ''
+
+data_etl:
+  source_path: data/raw/customerGroups.csv
+  n_samples: 1000
+  seed:

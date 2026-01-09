@@ -1,6 +1,5 @@
 """Entry point for model training Cloud Run Job."""
 
-import argparse
 import sys
 import tempfile
 from datetime import UTC, datetime
@@ -11,71 +10,13 @@ from google.cloud import aiplatform, bigquery
 from loguru import logger
 from sklearn.metrics import accuracy_score
 
-from src.config import load_config
+from src.training.cli import parse_args
 from src.training.train import (
     fit_model,
     k_fold_cross_validation,
     load_training_data,
     preprocess_training_data,
 )
-
-
-def parse_args() -> argparse.Namespace:
-    """Parse command line arguments."""
-    parser = argparse.ArgumentParser(description="Train customer profitability prediction model")
-    parser.add_argument(
-        "--config",
-        type=str,
-        default="config.json",
-        help="Path to config.json file (default: config.json)",
-    )
-    parser.add_argument(
-        "--version",
-        type=str,
-        default=None,
-        help="Model version (default: timestamp-based)",
-    )
-    parser.add_argument(
-        "--use-local-data",
-        action="store_true",
-        help="Use local CSV files instead of BigQuery",
-    )
-    parser.add_argument(
-        "--use-dbt",
-        action="store_true",
-        help="Use dbt-processed data from data/processed/",
-    )
-    parser.add_argument(
-        "--local-data-path",
-        type=str,
-        default=None,
-        help="Path to local CSV data file",
-    )
-    parser.add_argument(
-        "--experiment-name",
-        type=str,
-        default=None,
-        help="Override Vertex AI experiment name",
-    )
-    parser.add_argument(
-        "--skip-drift-check",
-        action="store_true",
-        help="Skip data drift detection",
-    )
-    parser.add_argument(
-        "--min-accuracy",
-        type=float,
-        default=None,
-        help="Minimum accuracy threshold (default: from config)",
-    )
-    parser.add_argument(
-        "--min-profit-lift",
-        type=float,
-        default=None,
-        help="Minimum profit lift threshold (default: from config)",
-    )
-
-    return parser.parse_args()
 
 
 def calculate_profit_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
@@ -139,16 +80,15 @@ def main() -> int:
     Returns:
         Exit code (0 for success, 1 for failure)
     """
-    args = parse_args()
-
-    # Load configuration
-    settings = load_config(args.config)
+    settings, args = parse_args()
     logger.info(f"Loaded config from {args.config}")
 
     # Apply CLI overrides
     experiment_name = args.experiment_name or settings.vertex_ai.experiment_name
-    min_accuracy = args.min_accuracy or settings.training.min_accuracy
-    min_profit_lift = args.min_profit_lift or settings.training.min_profit_lift
+    min_accuracy = float(args.min_accuracy) if args.min_accuracy else settings.training.min_accuracy
+    min_profit_lift = (
+        float(args.min_profit_lift) if args.min_profit_lift else settings.training.min_profit_lift
+    )
 
     # Generate version if not provided
     version = args.version or datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
@@ -161,7 +101,8 @@ def main() -> int:
         project=settings.gcp.project_id,
         location=settings.gcp.region,
         experiment=experiment_name,
-        staging_bucket=settings.vertex_ai.staging_bucket or None,
+        experiment_description=settings.vertex_ai.experiment_description,
+        staging_bucket=settings.vertex_ai.staging_bucket,
     )
 
     # Load data

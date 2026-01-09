@@ -3,10 +3,10 @@ set -euo pipefail
 
 echo "=== Starting Data Pipeline ==="
 
-# Step 1: Data Simulation
-echo ">>> Running data simulation..."
-python -m src.data_sim.main
-echo ">>> Data simulation complete"
+# Step 1: Data ETL
+echo ">>> Running data ETL..."
+python -m src.data_etl.main
+echo ">>> Data ETL complete"
 
 # Step 2: dbt Pipeline
 echo ">>> Running dbt pipeline..."
