@@ -26,7 +26,8 @@ sources:
             tests:
               - not_null
               - accepted_values:
-                  values: [0, 1, 2]
+                  arguments:
+                    values: [0, 1, 2]
 
 models:
   - name: stg_raw
@@ -46,7 +47,8 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: [0, 1, 2]
+              arguments:
+                values: [0, 1, 2]
 
       - name: row_modified
         description: "Flag indicating row was modified (imputed/deduped)"

@@ -1,7 +1,6 @@
 {{
     config(
         materialized='incremental',
-        schema='marts',
         unique_key='failure_id',
         on_schema_change='append_new_columns'
     )
@@ -48,21 +47,34 @@ SELECT
     CAST(NULL AS STRING) AS failure_reason,
     CAST(NULL AS TIMESTAMP) AS batch_timestamp,
     CAST(NULL AS BOOL) AS triggers_retrain
-WHERE FALSE
+LIMIT 0
 
 {% else %}
 
--- For full refresh, create the table structure
+-- For full refresh, create the table structure with UNNEST to allow empty result
 SELECT
-    CAST(NULL AS STRING) AS failure_id,
-    CAST(NULL AS TIMESTAMP) AS test_timestamp,
-    CAST(NULL AS STRING) AS test_name,
-    CAST(NULL AS STRING) AS test_type,
-    CAST(NULL AS STRING) AS severity,
-    CAST(NULL AS STRING) AS column_name,
-    CAST(NULL AS STRING) AS failure_reason,
-    CAST(NULL AS TIMESTAMP) AS batch_timestamp,
-    CAST(NULL AS BOOL) AS triggers_retrain
+    failure_id,
+    test_timestamp,
+    test_name,
+    test_type,
+    severity,
+    column_name,
+    failure_reason,
+    batch_timestamp,
+    triggers_retrain
+FROM UNNEST([
+    STRUCT(
+        CAST(NULL AS STRING) AS failure_id,
+        CAST(NULL AS TIMESTAMP) AS test_timestamp,
+        CAST(NULL AS STRING) AS test_name,
+        CAST(NULL AS STRING) AS test_type,
+        CAST(NULL AS STRING) AS severity,
+        CAST(NULL AS STRING) AS column_name,
+        CAST(NULL AS STRING) AS failure_reason,
+        CAST(NULL AS TIMESTAMP) AS batch_timestamp,
+        CAST(NULL AS BOOL) AS triggers_retrain
+    )
+])
 WHERE FALSE
 
 {% endif %}

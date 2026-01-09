@@ -41,19 +41,13 @@ models:
     # Staging models - views for data cleaning
     staging:
       +materialized: view
-      +schema: staging
       +tags: ['staging']
 
     # Mart models - tables for training
     marts:
       +materialized: table
-      +schema: marts
       +tags: ['marts', 'training']
 
 # Test configuration
 tests:
   +severity: warn
-
-# Documentation
-docs:
-  +enabled: true

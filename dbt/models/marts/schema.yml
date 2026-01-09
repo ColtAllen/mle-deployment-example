@@ -86,7 +86,8 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: [0, 1, 2]
+              arguments:
+                values: [0, 1, 2]
 
       - name: g1_21
         description: "Group 1 post-campaign feature"
