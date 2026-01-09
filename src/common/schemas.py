@@ -1,12 +1,11 @@
-"""Pydantic schemas for request/response validation.
+"""msgspec schemas for request/response validation.
 
 These schemas define the data contracts between all components of the ML pipeline.
 """
 
 from datetime import datetime
-from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+import msgspec
 
 from src.common.constants import (
     CATEGORICAL_FEATURES,
@@ -15,13 +14,11 @@ from src.common.constants import (
 )
 
 
-class PredictionRequest(BaseModel):
+class PredictionRequest(msgspec.Struct):
     """Request schema for prediction endpoint.
 
     Contains all 67 pre-campaign features required for prediction.
     """
-
-    model_config = ConfigDict(extra="forbid")
 
     # Group 1 features (g1_1 through g1_20)
     g1_1: float
@@ -105,105 +102,85 @@ class PredictionRequest(BaseModel):
         return [getattr(self, feat) for feat in PRE_CAMPAIGN_FEATURES]
 
 
-class PredictionResponse(BaseModel):
+class PredictionResponse(msgspec.Struct):
     """Response schema for prediction endpoint."""
 
-    model_config = ConfigDict(extra="forbid")
+    prediction: int
+    probabilities: dict[str, float]
+    interpretation: str
+    expected_profit: float
+    model_version: str
+    timestamp: datetime = msgspec.field(default_factory=datetime.utcnow)
 
-    prediction: Annotated[int, Field(ge=0, le=2, description="Predicted class (0, 1, or 2)")]
-    probabilities: Annotated[
-        dict[str, float], Field(description="Probability for each class")
-    ]
-    interpretation: Annotated[str, Field(description="Human-readable prediction interpretation")]
-    expected_profit: Annotated[float, Field(description="Expected profit based on prediction")]
-    model_version: Annotated[str, Field(description="Version of the model used")]
-    timestamp: Annotated[datetime, Field(default_factory=datetime.utcnow)]
-
-    @field_validator("probabilities")
-    @classmethod
-    def validate_probabilities(cls, v: dict[str, float]) -> dict[str, float]:
-        """Ensure probabilities sum to approximately 1."""
-        total = sum(v.values())
+    def __post_init__(self) -> None:
+        """Validate probabilities sum to approximately 1."""
+        total = sum(self.probabilities.values())
         if not 0.99 <= total <= 1.01:
             raise ValueError(f"Probabilities must sum to 1, got {total}")
-        return v
 
 
-class DemoPredictionResponse(PredictionResponse):
+class DemoPredictionResponse(msgspec.Struct):
     """Extended response schema for demo endpoint with input sample."""
 
-    input_sample: Annotated[
-        dict[str, float], Field(description="Input features used for prediction")
-    ]
+    prediction: int
+    probabilities: dict[str, float]
+    interpretation: str
+    expected_profit: float
+    model_version: str
+    input_sample: dict[str, float]
+    timestamp: datetime = msgspec.field(default_factory=datetime.utcnow)
 
 
-class BatchPredictionRequest(BaseModel):
+class BatchPredictionRequest(msgspec.Struct):
     """Request schema for batch prediction endpoint."""
 
-    model_config = ConfigDict(extra="forbid")
-
-    predictions: Annotated[
-        list[PredictionRequest],
-        Field(min_length=1, max_length=100, description="List of prediction requests"),
-    ]
+    predictions: list[PredictionRequest]
 
 
-class BatchPredictionResponse(BaseModel):
+class BatchPredictionResponse(msgspec.Struct):
     """Response schema for batch prediction endpoint."""
-
-    model_config = ConfigDict(extra="forbid")
 
     predictions: list[PredictionResponse]
     total_count: int
     model_version: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    timestamp: datetime = msgspec.field(default_factory=datetime.utcnow)
 
 
-class ModelMetadata(BaseModel):
+class ModelMetadata(msgspec.Struct, kw_only=True):
     """Metadata for a trained model."""
 
-    model_config = ConfigDict(extra="forbid")
-
+    # Required fields
     version: str
     created_at: datetime
-    trained_by: str = "training-job"
-
-    # Training metrics
     accuracy: float
     profit_lift: float
     profitable_targeting_accuracy: float
-
-    # Training configuration
     training_rows: int
     test_rows: int
-    features: list[str] = Field(default_factory=lambda: PRE_CAMPAIGN_FEATURES.copy())
-    categorical_features: list[str] = Field(default_factory=lambda: CATEGORICAL_FEATURES.copy())
 
-    # MLflow tracking
-    mlflow_run_id: str | None = None
-    mlflow_experiment_id: str | None = None
-
-    # Model artifacts
-    model_path: str
-    metadata_path: str
+    # Optional fields with defaults
+    trained_by: str = "training-job"
+    features: list[str] = msgspec.field(default_factory=lambda: PRE_CAMPAIGN_FEATURES.copy())
+    categorical_features: list[str] = msgspec.field(
+        default_factory=lambda: CATEGORICAL_FEATURES.copy()
+    )
+    vertex_experiment_run_id: str | None = None
+    model_path: str = ""
+    metadata_path: str = ""
     report_path: str | None = None
 
 
-class HealthResponse(BaseModel):
+class HealthResponse(msgspec.Struct):
     """Response schema for health check endpoint."""
 
-    model_config = ConfigDict(extra="forbid")
-
-    status: Annotated[str, Field(description="Health status: healthy or unhealthy")]
+    status: str
     model_loaded: bool
-    model_version: str | None
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    model_version: str | None = None
+    timestamp: datetime = msgspec.field(default_factory=datetime.utcnow)
 
 
-class ModelInfoResponse(BaseModel):
+class ModelInfoResponse(msgspec.Struct):
     """Response schema for model info endpoint."""
-
-    model_config = ConfigDict(extra="forbid")
 
     version: str
     created_at: datetime
@@ -212,23 +189,21 @@ class ModelInfoResponse(BaseModel):
     profitable_targeting_accuracy: float
     feature_count: int
     categorical_features: list[str]
-    target_classes: dict[int, str] = Field(default_factory=lambda: TARGET_CLASSES.copy())
+    target_classes: dict[int, str] = msgspec.field(default_factory=lambda: TARGET_CLASSES.copy())
 
 
-class ExampleRequest(BaseModel):
+class ExampleRequest(msgspec.Struct):
     """Schema for example request data."""
-
-    model_config = ConfigDict(extra="forbid")
 
     description: str
     request: PredictionRequest
 
 
-class ExamplesResponse(BaseModel):
+class ExamplesResponse(msgspec.Struct):
     """Response schema for examples endpoint."""
-
-    model_config = ConfigDict(extra="forbid")
 
     examples: list[ExampleRequest]
     total_features: int = len(PRE_CAMPAIGN_FEATURES)
-    categorical_features: list[str] = Field(default_factory=lambda: CATEGORICAL_FEATURES.copy())
+    categorical_features: list[str] = msgspec.field(
+        default_factory=lambda: CATEGORICAL_FEATURES.copy()
+    )

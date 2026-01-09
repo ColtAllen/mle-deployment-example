@@ -1,0 +1,30 @@
+{
+  "env": "local",
+  "gcp": {
+    "project_id": "customer-profitability",
+    "region": "europe-west3",
+    "dataset_id": "raw",
+    "feature_table_id": "pre_campaign_features",
+    "target_table_id": "post_campaign_targets"
+  },
+  "training": {
+    "test_size": 0.20,
+    "random_state": 38,
+    "categorical_features": ["c_5", "c_6", "c_7", "c_8", "c_24"],
+    "cv_folds": 5
+  },
+  "catboost": {
+    "iterations": 500,
+    "learning_rate": 0.03,
+    "depth": 6,
+    "loss_function": "MultiClass",
+    "eval_metric": "Accuracy",
+    "early_stopping_rounds": 50,
+    "random_seed": 42
+  },
+  "vertex_ai": {
+    "experiment_name": "customer-profitability",
+    "staging_bucket": "",
+    "model_id": ""
+  }
+}

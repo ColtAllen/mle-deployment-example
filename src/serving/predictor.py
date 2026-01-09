@@ -38,11 +38,16 @@ class VertexAIPredictor:
         """Load model from Vertex AI Model Registry."""
         try:
             aiplatform.init(
-                project=self.settings.gcp_project,
-                location=self.settings.gcp_region,
+                project=self.settings.gcp.project_id,
+                location=self.settings.gcp.region,
             )
 
-            model = aiplatform.Model(self.settings.vertex_ai_model_resource)
+            model_resource = (
+                f"projects/{self.settings.gcp.project_id}"
+                f"/locations/{self.settings.gcp.region}"
+                f"/models/{self.settings.vertex_ai.model_id}"
+            )
+            model = aiplatform.Model(model_resource)
             logger.info(f"Loading model: {model.display_name}")
 
             with tempfile.TemporaryDirectory() as tmpdir:
@@ -64,7 +69,7 @@ class VertexAIPredictor:
 
         except Exception as e:
             logger.error(f"Failed to load model: {e}")
-            raise ModelNotFoundError(self.settings.vertex_ai_model_id) from e
+            raise ModelNotFoundError(self.settings.vertex_ai.model_id) from e
 
     def _download_artifact(self, gcs_uri: str, local_path: Path) -> None:
         """Download model artifact from GCS."""
@@ -75,7 +80,7 @@ class VertexAIPredictor:
         if not blob_path.endswith(".cbm"):
             blob_path = f"{blob_path}/model.cbm"
 
-        client = storage.Client(project=self.settings.gcp_project)
+        client = storage.Client(project=self.settings.gcp.project_id)
         bucket = client.bucket(bucket_name)
         blob = bucket.blob(blob_path)
         blob.download_to_filename(str(local_path))

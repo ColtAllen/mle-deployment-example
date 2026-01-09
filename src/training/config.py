@@ -1,10 +1,9 @@
-"""Configuration for model training."""
+"""Configuration for model training using msgspec."""
 
-from dataclasses import dataclass, field
+import msgspec
 
 
-@dataclass
-class CatBoostConfig:
+class CatBoostConfig(msgspec.Struct):
     """CatBoost hyperparameters.
 
     Default values derived from model_tuning.ipynb hyperparameter optimization.
@@ -20,7 +19,7 @@ class CatBoostConfig:
     random_seed: int = 42
     verbose: bool = False
     task_type: str = "CPU"
-    thread_count: int = -1  # Use all available threads
+    thread_count: int = -1
 
     def to_dict(self) -> dict:
         """Convert to CatBoost parameter dict."""
@@ -39,35 +38,14 @@ class CatBoostConfig:
         }
 
 
-@dataclass
-class TrainingConfig:
+class TrainingConfig(msgspec.Struct):
     """Configuration for training pipeline."""
 
-    # Data splitting
     test_size: float = 0.20
-    random_state: int = 38  # From PRD specification
-
-    # Feature configuration
-    categorical_features: list[str] = field(
+    random_state: int = 38
+    categorical_features: list[str] = msgspec.field(
         default_factory=lambda: ["c_5", "c_6", "c_7", "c_8", "c_24"]
     )
-
-    # Model configuration
-    catboost: CatBoostConfig = field(default_factory=CatBoostConfig)
-
-    # MLflow configuration (local development)
-    mlflow_tracking_uri: str = "mlruns"
-    mlflow_experiment_name: str = "customer_profitability"
-
-    # GCS registry configuration
-    model_bucket: str = "customer-profitability-models"
-    model_prefix: str = "models"
-
-    # Minimum performance thresholds
+    cv_folds: int = 5
     min_accuracy: float = 0.55
     min_profit_lift: float = 5.0
-
-    def __post_init__(self) -> None:
-        """Ensure catboost config is properly initialized."""
-        if isinstance(self.catboost, dict):
-            self.catboost = CatBoostConfig(**self.catboost)
