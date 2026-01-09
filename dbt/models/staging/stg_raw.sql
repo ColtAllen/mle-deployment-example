@@ -6,26 +6,29 @@
 }}
 
 /*
-    Staging model for customer groups data.
+    Staging model for raw customer groups data.
 
     This model:
-    1. Selects all columns from raw source
-    2. Adds row modification tracking columns
-    3. Casts numeric columns to appropriate types
-    4. Adds processing timestamp
+    1. Sources from bq_code_challenge.bq_raw
+    2. Casts INT64 columns to FLOAT64 (except ID, target, and categorical features)
+    3. Preserves LOAD_TIMESTAMP for batch identification
+    4. Adds row modification tracking columns for downstream imputation
 */
 
 WITH source AS (
     SELECT *
-    FROM {{ source('raw', 'customer_groups') }}
+    FROM {{ source('bq_code_challenge', 'bq_raw') }}
 ),
 
 cleaned AS (
     SELECT
-        -- Primary key
-        CAST(comparison_id AS INT64) AS comparison_id,
+        -- Primary key (keep as INT64)
+        CAST(ID AS INT64) AS ID,
 
-        -- Group 1 pre-campaign features (g1_1 to g1_20)
+        -- Batch identifier
+        LOAD_TIMESTAMP,
+
+        -- Group 1 pre-campaign features (g1_1 to g1_20) - cast to FLOAT64
         CAST(g1_1 AS FLOAT64) AS g1_1,
         CAST(g1_2 AS FLOAT64) AS g1_2,
         CAST(g1_3 AS FLOAT64) AS g1_3,
@@ -50,7 +53,7 @@ cleaned AS (
         -- Group 1 post-campaign feature
         CAST(g1_21 AS FLOAT64) AS g1_21,
 
-        -- Group 2 pre-campaign features (g2_1 to g2_20)
+        -- Group 2 pre-campaign features (g2_1 to g2_20) - cast to FLOAT64
         CAST(g2_1 AS FLOAT64) AS g2_1,
         CAST(g2_2 AS FLOAT64) AS g2_2,
         CAST(g2_3 AS FLOAT64) AS g2_3,
@@ -80,10 +83,10 @@ cleaned AS (
         CAST(c_2 AS FLOAT64) AS c_2,
         CAST(c_3 AS FLOAT64) AS c_3,
         CAST(c_4 AS FLOAT64) AS c_4,
-        CAST(c_5 AS INT64) AS c_5,  -- Categorical
-        CAST(c_6 AS INT64) AS c_6,  -- Categorical
-        CAST(c_7 AS INT64) AS c_7,  -- Categorical
-        CAST(c_8 AS INT64) AS c_8,  -- Categorical
+        CAST(c_5 AS INT64) AS c_5,   -- Categorical (keep as INT64)
+        CAST(c_6 AS INT64) AS c_6,   -- Categorical (keep as INT64)
+        CAST(c_7 AS INT64) AS c_7,   -- Categorical (keep as INT64)
+        CAST(c_8 AS INT64) AS c_8,   -- Categorical (keep as INT64)
         CAST(c_9 AS FLOAT64) AS c_9,
         CAST(c_10 AS FLOAT64) AS c_10,
         CAST(c_11 AS FLOAT64) AS c_11,
@@ -99,7 +102,7 @@ cleaned AS (
         CAST(c_21 AS FLOAT64) AS c_21,
         CAST(c_22 AS FLOAT64) AS c_22,
         CAST(c_23 AS FLOAT64) AS c_23,
-        CAST(c_24 AS INT64) AS c_24,  -- Categorical
+        CAST(c_24 AS INT64) AS c_24,  -- Categorical (keep as INT64)
         CAST(c_25 AS FLOAT64) AS c_25,
         CAST(c_26 AS FLOAT64) AS c_26,
         CAST(c_27 AS FLOAT64) AS c_27,
@@ -107,14 +110,12 @@ cleaned AS (
         -- Comparison post-campaign feature
         CAST(c_28 AS FLOAT64) AS c_28,
 
-        -- Target variable
+        -- Target variable (keep as INT64)
         CAST(target AS INT64) AS target,
 
-        -- Metadata columns
-        COALESCE(CAST(is_spurious AS BOOL), FALSE) AS is_spurious,
+        -- Row modification tracking (set in downstream mart models)
         CAST(NULL AS BOOL) AS row_modified,
-        CAST(NULL AS STRING) AS modification_type,
-        CURRENT_TIMESTAMP() AS run_timestamp
+        CAST(NULL AS STRING) AS modification_type
 
     FROM source
 )

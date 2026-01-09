@@ -2,16 +2,16 @@
 # Connection profiles for different environments
 # https://docs.getdbt.com/docs/core/connect-data-platform/bigquery-setup
 
-customer_profitability:
+code_challenge:
   target: dev
   outputs:
     # Local development (uses application default credentials)
     dev:
       type: bigquery
       method: oauth
-      project: "{{ env_var('GCP_PROJECT', 'customer-profitability-dev') }}"
-      dataset: raw
-      location: europe-west3
+      project: "{{ env_var('GCP_PROJECT', 'colt-allen-code-challenge') }}"
+      dataset: bq_code_challenge
+      location: us-central1
       threads: 4
       timeout_seconds: 300
       priority: interactive
@@ -21,9 +21,9 @@ customer_profitability:
     prod:
       type: bigquery
       method: service-account
-      project: "{{ env_var('GCP_PROJECT') }}"
-      dataset: raw
-      location: europe-west3
+      project: "{{ env_var('GCP_PROJECT', 'colt-allen-code-challenge') }}"
+      dataset: bq_code_challenge
+      location: us-central1
       keyfile: "{{ env_var('GOOGLE_APPLICATION_CREDENTIALS') }}"
       threads: 4
       timeout_seconds: 300
@@ -34,8 +34,8 @@ customer_profitability:
     ci:
       type: bigquery
       method: oauth
-      project: "{{ env_var('GCP_PROJECT', 'customer-profitability-ci') }}"
-      dataset: raw
-      location: europe-west3
+      project: "{{ env_var('GCP_PROJECT', 'colt-allen-code-challenge') }}"
+      dataset: bq_code_challenge
+      location: us-central1
       threads: 2
       timeout_seconds: 300

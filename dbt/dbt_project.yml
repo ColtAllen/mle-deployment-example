@@ -2,11 +2,11 @@
 # Customer Group Profitability Prediction Pipeline
 # https://docs.getdbt.com/reference/dbt_project.yml
 
-name: 'customer_profitability'
+name: 'code_challenge'
 version: '1.0.0'
 config-version: 2
 
-profile: 'customer_profitability'
+profile: 'code_challenge'
 
 model-paths: ["models"]
 analysis-paths: ["analyses"]
@@ -23,23 +23,28 @@ vars:
   # Feature configuration
   categorical_features: ['c_5', 'c_6', 'c_7', 'c_8', 'c_24']
 
+  # Columns to keep as INT64 (not cast to FLOAT64)
+  int_to_float_exclude: ['ID', 'target', 'c_5', 'c_6', 'c_7', 'c_8', 'c_24']
+
+  # Top 10 SHAP features for drift monitoring
+  top_shap_features: ['c_2', 'c_4', 'g1_1', 'c_26', 'g2_1', 'c_22', 'g2_16', 'g2_13', 'c_3', 'g2_9']
+
   # Data quality thresholds
-  min_feature_value: -1000
-  max_feature_value: 1000
   max_null_percentage: 0.05
 
   # Drift detection thresholds
-  kl_divergence_threshold: 0.1
+  drift_z_threshold: 3
+  unalikeability_threshold: 0.1
 
 models:
-  customer_profitability:
+  code_challenge:
     # Staging models - views for data cleaning
     staging:
       +materialized: view
       +schema: staging
       +tags: ['staging']
 
-    # Mart models - materialized views for training
+    # Mart models - tables for training
     marts:
       +materialized: table
       +schema: marts

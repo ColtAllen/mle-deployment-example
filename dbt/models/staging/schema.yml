@@ -4,24 +4,23 @@
 version: 2
 
 sources:
-  - name: raw
+  - name: bq_code_challenge
     description: "Raw customer group comparison data"
-    database: "{{ env_var('GCP_PROJECT', 'customer-profitability-dev') }}"
-    schema: raw
+    database: "{{ env_var('GCP_PROJECT', 'colt-allen-code-challenge') }}"
+    schema: bq_code_challenge
     tables:
-      - name: customer_groups
+      - name: bq_raw
         description: "Customer group comparison records with pre and post campaign features"
         columns:
-          - name: comparison_id
+          - name: ID
             description: "Unique identifier for each customer group comparison"
             tests:
               - unique
               - not_null
 
-          - name: is_spurious
-            description: "Flag indicating if this row was injected as spurious data for testing"
+          - name: LOAD_TIMESTAMP
+            description: "Timestamp when the data was loaded into BigQuery"
 
-          # Target variable
           - name: target
             description: "Classification target: 0=neither, 1=group1, 2=group2"
             tests:
@@ -30,14 +29,17 @@ sources:
                   values: [0, 1, 2]
 
 models:
-  - name: stg_customer_groups
+  - name: stg_raw
     description: "Cleaned and typed customer groups data from raw source"
     columns:
-      - name: comparison_id
+      - name: ID
         description: "Unique identifier for each comparison"
         tests:
           - unique
           - not_null
+
+      - name: LOAD_TIMESTAMP
+        description: "Timestamp when the data was loaded (for batch identification)"
 
       - name: target
         description: "Classification target"
@@ -46,14 +48,8 @@ models:
           - accepted_values:
               values: [0, 1, 2]
 
-      - name: is_spurious
-        description: "Spurious data flag"
-
       - name: row_modified
         description: "Flag indicating row was modified (imputed/deduped)"
 
       - name: modification_type
         description: "Type of modification: imputed, deduped, or null"
-
-      - name: run_timestamp
-        description: "Timestamp when dbt processed this row"
