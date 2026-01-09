@@ -19,24 +19,19 @@ from src.common.constants import (
     TARGET_CLASSES,
 )
 from src.common.schemas import PredictionRequest
-from src.config import Settings
+from src.config import Settings, load_config
 
 
 # Paths
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 DATA_DIR = Path(__file__).parent.parent / "data"
+TEST_CONFIG_PATH = FIXTURES_DIR / "test_config.json"
 
 
 @pytest.fixture(scope="session")
 def test_settings() -> Settings:
-    """Get test settings with local environment configuration."""
-    return Settings(
-        env="local",
-        debug=True,
-        gcp_project="test-project",
-        gcp_region="europe-west3",
-        log_level="DEBUG",
-    )
+    """Get test settings from test configuration file."""
+    return load_config(str(TEST_CONFIG_PATH))
 
 
 @pytest.fixture(scope="session")

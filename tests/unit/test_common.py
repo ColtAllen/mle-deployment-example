@@ -88,7 +88,7 @@ class TestExceptions:
 
 
 class TestSchemas:
-    """Tests for Pydantic schemas."""
+    """Tests for msgspec schemas."""
 
     def test_prediction_request_valid(self, sample_feature_dict: dict[str, float]) -> None:
         """Test valid prediction request."""

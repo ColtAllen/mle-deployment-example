@@ -1,8 +1,5 @@
 """Unit tests for serving module."""
 
-import tempfile
-from datetime import datetime, timezone
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -10,204 +7,151 @@ import pandas as pd
 import pytest
 
 from src.common.constants import PRE_CAMPAIGN_FEATURES
-from src.common.exceptions import ModelNotFoundError, PredictionError
-from src.common.schemas import ModelMetadata, PredictionRequest, PredictionResponse
-from src.data_sim import generate_data
-from src.serving.predictor import ModelPredictor
-from src.training.config import CatBoostConfig, TrainingConfig
-from src.training.trainer import ModelTrainer
+from src.common.exceptions import PredictionError
+from src.common.schemas import PredictionRequest, PredictionResponse
+from src.config import Settings
+from src.serving.predictor import VertexAIPredictor
 
 
-class TestModelPredictor:
-    """Tests for ModelPredictor class."""
+class TestVertexAIPredictor:
+    """Tests for VertexAIPredictor class."""
 
     @pytest.fixture
-    def trained_model_path(self) -> str:
-        """Train a model and save to temp file."""
-        # Generate training data
-        df = generate_data(n_samples=200, seed=42)
-        X = df[PRE_CAMPAIGN_FEATURES]
-        y = df["target"]
-
-        # Train model
-        config = TrainingConfig()
-        config.catboost = CatBoostConfig(iterations=10, verbose=False)
-        trainer = ModelTrainer(config)
-        trainer.train(X, y)
-
-        # Save model
-        with tempfile.NamedTemporaryFile(suffix=".cbm", delete=False) as f:
-            model_path = f.name
-
-        trainer.save_model(model_path)
-        return model_path
+    def mock_settings(self) -> Settings:
+        """Create mock settings for testing."""
+        return Settings()
 
     @pytest.fixture
-    def sample_request(self) -> PredictionRequest:
-        """Generate sample prediction request."""
-        df = generate_data(n_samples=1, seed=42)
-        features = {col: float(df[col].iloc[0]) for col in PRE_CAMPAIGN_FEATURES}
-        return PredictionRequest(**features)
+    def mock_catboost_model(self) -> MagicMock:
+        """Create a mock CatBoost model."""
+        mock_model = MagicMock()
+        mock_model.predict.return_value = np.array([[1]])
+        mock_model.predict_proba.return_value = np.array([[0.1, 0.7, 0.2]])
+        return mock_model
 
-    def test_load_model_from_path(self, trained_model_path: str) -> None:
-        """Test loading model from local file."""
-        predictor = ModelPredictor()
-        predictor.load_model_from_path(trained_model_path)
+    @pytest.fixture
+    def mock_predictor(
+        self, mock_settings: Settings, mock_catboost_model: MagicMock
+    ) -> VertexAIPredictor:
+        """Create a mocked VertexAIPredictor without cloud calls."""
+        predictor = VertexAIPredictor(settings=mock_settings)
+        predictor._model = mock_catboost_model
+        predictor._metadata = {
+            "display_name": "test-model",
+            "resource_name": "projects/test/locations/eu-west3/models/123",
+            "version_id": "1",
+            "create_time": "2024-01-01T00:00:00Z",
+            "labels": {"env": "test"},
+        }
+        return predictor
 
-        assert predictor.is_loaded
-        assert predictor.version == "local"
-
-        # Cleanup
-        Path(trained_model_path).unlink()
-
-    def test_predict(
-        self, trained_model_path: str, sample_request: PredictionRequest
-    ) -> None:
-        """Test prediction."""
-        predictor = ModelPredictor()
-        predictor.load_model_from_path(trained_model_path)
-
-        response = predictor.predict(sample_request)
-
-        assert isinstance(response, PredictionResponse)
-        assert response.prediction in [0, 1, 2]
-        assert len(response.probabilities) == 3
-        assert abs(sum(float(p) for p in response.probabilities.values()) - 1.0) < 0.01
-        assert response.interpretation
-        assert response.expected_profit is not None
-
-        # Cleanup
-        Path(trained_model_path).unlink()
-
-    def test_predict_without_model(self, sample_request: PredictionRequest) -> None:
-        """Test that prediction fails without loaded model."""
-        predictor = ModelPredictor()
-
-        with pytest.raises((PredictionError, ModelNotFoundError)):
-            predictor.predict(sample_request)
-
-    def test_predict_batch(
-        self, trained_model_path: str, sample_request: PredictionRequest
-    ) -> None:
-        """Test batch predictions."""
-        predictor = ModelPredictor()
-        predictor.load_model_from_path(trained_model_path)
-
-        requests = [sample_request] * 5
-        responses = predictor.predict_batch(requests)
-
-        assert len(responses) == 5
-        assert all(isinstance(r, PredictionResponse) for r in responses)
-
-        # Cleanup
-        Path(trained_model_path).unlink()
-
-    def test_predict_from_dict(self, trained_model_path: str) -> None:
-        """Test prediction from dictionary."""
-        predictor = ModelPredictor()
-        predictor.load_model_from_path(trained_model_path)
-
-        features = {col: 0.0 for col in PRE_CAMPAIGN_FEATURES}
-        response = predictor.predict_from_dict(features)
-
-        assert isinstance(response, PredictionResponse)
-
-        # Cleanup
-        Path(trained_model_path).unlink()
-
-    def test_is_loaded(self, trained_model_path: str) -> None:
-        """Test is_loaded property."""
-        predictor = ModelPredictor()
+    def test_is_loaded_false_initially(self, mock_settings: Settings) -> None:
+        """Test is_loaded returns False before model is loaded."""
+        predictor = VertexAIPredictor(settings=mock_settings)
         assert not predictor.is_loaded
 
-        predictor.load_model_from_path(trained_model_path)
-        assert predictor.is_loaded
+    def test_is_loaded_true_after_loading(
+        self, mock_predictor: VertexAIPredictor
+    ) -> None:
+        """Test is_loaded returns True after model is loaded."""
+        assert mock_predictor.is_loaded
 
-        # Cleanup
-        Path(trained_model_path).unlink()
+    def test_model_name_returns_display_name(
+        self, mock_predictor: VertexAIPredictor
+    ) -> None:
+        """Test model_name property returns display name from metadata."""
+        assert mock_predictor.model_name == "test-model"
 
-    def test_get_feature_importance(self, trained_model_path: str) -> None:
-        """Test feature importance extraction."""
-        predictor = ModelPredictor()
-        predictor.load_model_from_path(trained_model_path)
+    def test_metadata_property(self, mock_predictor: VertexAIPredictor) -> None:
+        """Test metadata property returns stored metadata."""
+        metadata = mock_predictor.metadata
+        assert metadata["display_name"] == "test-model"
+        assert metadata["version_id"] == "1"
 
-        importance = predictor.get_feature_importance()
+    def test_predict_returns_results(
+        self, mock_predictor: VertexAIPredictor
+    ) -> None:
+        """Test predict returns correctly formatted results."""
+        features = [{col: 0.0 for col in PRE_CAMPAIGN_FEATURES}]
 
-        assert len(importance) == 67
-        assert all(isinstance(v, float) for v in importance.values())
+        results = mock_predictor.predict(features)
 
-        # Cleanup
-        Path(trained_model_path).unlink()
+        assert len(results) == 1
+        assert "prediction" in results[0]
+        assert "probabilities" in results[0]
+        assert results[0]["prediction"] == 1
 
-    def test_health_check(self, trained_model_path: str) -> None:
-        """Test health check response."""
-        predictor = ModelPredictor()
+    def test_predict_batch(self, mock_predictor: VertexAIPredictor) -> None:
+        """Test prediction with multiple samples."""
+        features = [{col: 0.0 for col in PRE_CAMPAIGN_FEATURES} for _ in range(3)]
 
-        # Before loading
-        health = predictor.health_check()
-        assert health["model_loaded"] is False
-        assert health["model_version"] is None
+        # Update mock to return batch results
+        mock_predictor._model.predict.return_value = np.array([[1], [2], [0]])
+        mock_predictor._model.predict_proba.return_value = np.array([
+            [0.1, 0.7, 0.2],
+            [0.1, 0.2, 0.7],
+            [0.8, 0.1, 0.1],
+        ])
 
-        # After loading
-        predictor.load_model_from_path(trained_model_path)
-        health = predictor.health_check()
-        assert health["model_loaded"] is True
-        assert health["model_version"] == "local"
+        results = mock_predictor.predict(features)
 
-        # Cleanup
-        Path(trained_model_path).unlink()
+        assert len(results) == 3
+        assert results[0]["prediction"] == 1
+        assert results[1]["prediction"] == 2
+        assert results[2]["prediction"] == 0
 
-    def test_interpretation_neither(self, trained_model_path: str) -> None:
-        """Test interpretation for neither class."""
-        predictor = ModelPredictor()
-        predictor.load_model_from_path(trained_model_path)
+    def test_predict_raises_when_not_loaded(
+        self, mock_settings: Settings
+    ) -> None:
+        """Test that predict raises error when model not loaded."""
+        predictor = VertexAIPredictor(settings=mock_settings)
+        features = [{col: 0.0 for col in PRE_CAMPAIGN_FEATURES}]
 
-        # Mock predict to return class 0
-        proba = np.array([0.8, 0.1, 0.1])
-        interpretation = predictor._generate_interpretation(0, proba)
+        with pytest.raises(PredictionError, match="Model not loaded"):
+            predictor.predict(features)
 
-        assert "Neither" in interpretation or "neither" in interpretation
-        assert "80" in interpretation  # 80% confidence
+    def test_load_model_initializes_vertex_ai(
+        self, mock_settings: Settings
+    ) -> None:
+        """Test that load_model initializes Vertex AI and downloads model."""
+        predictor = VertexAIPredictor(settings=mock_settings)
 
-        # Cleanup
-        Path(trained_model_path).unlink()
+        with patch("src.serving.predictor.aiplatform") as mock_aiplatform:
+            with patch("src.serving.predictor.storage") as mock_storage:
+                with patch("src.serving.predictor.CatBoostClassifier") as mock_cb:
+                    # Setup mocks
+                    mock_model = MagicMock()
+                    mock_model.display_name = "test-model"
+                    mock_model.resource_name = "projects/test/models/123"
+                    mock_model.version_id = "1"
+                    mock_model.create_time = None
+                    mock_model.labels = {}
+                    mock_model.artifact_uri = "gs://bucket/path"
+                    mock_aiplatform.Model.return_value = mock_model
 
-    def test_interpretation_group(self, trained_model_path: str) -> None:
-        """Test interpretation for group class."""
-        predictor = ModelPredictor()
-        predictor.load_model_from_path(trained_model_path)
+                    mock_client = MagicMock()
+                    mock_bucket = MagicMock()
+                    mock_blob = MagicMock()
+                    mock_storage.Client.return_value = mock_client
+                    mock_client.bucket.return_value = mock_bucket
+                    mock_bucket.blob.return_value = mock_blob
 
-        proba = np.array([0.1, 0.75, 0.15])
-        interpretation = predictor._generate_interpretation(1, proba)
+                    mock_cb_instance = MagicMock()
+                    mock_cb.return_value = mock_cb_instance
 
-        assert "Group 1" in interpretation
-        assert "75" in interpretation
+                    predictor.load_model()
 
-        # Cleanup
-        Path(trained_model_path).unlink()
-
-    def test_expected_profit_calculation(self, trained_model_path: str) -> None:
-        """Test expected profit calculation."""
-        predictor = ModelPredictor()
-        predictor.load_model_from_path(trained_model_path)
-
-        # High probability of class 1
-        proba = np.array([0.1, 0.8, 0.1])
-        expected = predictor._calculate_expected_profit(proba)
-
-        assert isinstance(expected, float)
-        # With high prob of group 1, expected profit should be positive
-        # (assuming correct target = $100, wrong = -$50, neither targeted = -$100)
-
-        # Cleanup
-        Path(trained_model_path).unlink()
+                    # Verify Vertex AI was initialized
+                    mock_aiplatform.init.assert_called_once()
+                    # Verify model was loaded
+                    mock_cb_instance.load_model.assert_called_once()
 
 
 class TestPredictionRequest:
-    """Tests for PredictionRequest schema."""
+    """Tests for PredictionRequest schema in src.common.schemas."""
 
     def test_valid_request(self) -> None:
-        """Test creating valid request."""
+        """Test creating valid request with all features."""
         features = {col: 0.0 for col in PRE_CAMPAIGN_FEATURES}
         request = PredictionRequest(**features)
 
@@ -237,7 +181,7 @@ class TestPredictionRequest:
 
 
 class TestPredictionResponse:
-    """Tests for PredictionResponse schema."""
+    """Tests for PredictionResponse schema in src.common.schemas."""
 
     def test_valid_response(self) -> None:
         """Test creating valid response."""

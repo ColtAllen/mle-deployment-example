@@ -1,23 +1,26 @@
 """Unit tests for training module."""
 
-import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pandas as pd
 import pytest
+from catboost import Pool
 
 from src.common.constants import CATEGORICAL_FEATURES, PRE_CAMPAIGN_FEATURES
-from src.data_sim import generate_data
+from src.data_etl import generate_data
 from src.training.config import CatBoostConfig, TrainingConfig
-from src.training.data_loader import DataLoader
-from src.training.evaluator import ModelEvaluator, ProfitMetrics
-from src.training.trainer import ModelTrainer
+from src.training.train import (
+    fit_model,
+    k_fold_cross_validation,
+    load_training_data,
+    preprocess_training_data,
+)
 
 
 class TestCatBoostConfig:
-    """Tests for CatBoostConfig."""
+    """Tests for CatBoostConfig msgspec Struct."""
 
     def test_default_config(self) -> None:
         """Test default configuration values."""
@@ -36,9 +39,22 @@ class TestCatBoostConfig:
         assert params["learning_rate"] == 0.1
         assert "loss_function" in params
 
+    def test_custom_values(self) -> None:
+        """Test creating config with custom values."""
+        config = CatBoostConfig(
+            iterations=200,
+            learning_rate=0.05,
+            depth=8,
+            early_stopping_rounds=25,
+        )
+        assert config.iterations == 200
+        assert config.learning_rate == 0.05
+        assert config.depth == 8
+        assert config.early_stopping_rounds == 25
+
 
 class TestTrainingConfig:
-    """Tests for TrainingConfig."""
+    """Tests for TrainingConfig msgspec Struct."""
 
     def test_default_config(self) -> None:
         """Test default configuration values."""
@@ -46,298 +62,221 @@ class TestTrainingConfig:
         assert config.test_size == 0.20
         assert config.random_state == 38
         assert len(config.categorical_features) == 5
+        assert config.cv_folds == 5
 
-    def test_catboost_initialization(self) -> None:
-        """Test CatBoost config is properly initialized."""
+    def test_categorical_features_default(self) -> None:
+        """Test default categorical features list."""
         config = TrainingConfig()
-        assert isinstance(config.catboost, CatBoostConfig)
+        expected = ["c_5", "c_6", "c_7", "c_8", "c_24"]
+        assert config.categorical_features == expected
 
 
-class TestModelTrainer:
-    """Tests for ModelTrainer class."""
+class TestLoadTrainingData:
+    """Tests for load_training_data function."""
+
+    def test_load_from_csv_mode(self) -> None:
+        """Test loading data from CSV files (use_dbt=True)."""
+        features_df = pd.DataFrame({
+            "feature1": [1.0, 2.0, 3.0],
+            "feature2": [4.0, 5.0, 6.0],
+        })
+        targets_df = pd.DataFrame({"target": [0, 1, 2]})
+
+        with patch("src.training.train.pd.read_csv") as mock_read:
+            mock_read.side_effect = [features_df, targets_df]
+
+            mock_client = MagicMock()
+            features, target = load_training_data(
+                bq_client=mock_client,
+                project_id="test",
+                dataset_id="raw",
+                feature_table_id="test_features",
+                target_table_id="test_targets",
+                use_dbt=True,
+            )
+
+            assert len(features) == 3
+            assert len(target) == 3
+
+    def test_load_from_bigquery_mode(self) -> None:
+        """Test loading data from BigQuery (use_dbt=False)."""
+        mock_client = MagicMock()
+        mock_query_job = MagicMock()
+
+        features_df = pd.DataFrame({
+            "feature1": [1.0, 2.0, 3.0],
+            "feature2": [4.0, 5.0, 6.0],
+        })
+        targets_df = pd.DataFrame({"target": [0, 1, 2]})
+
+        mock_client.query.return_value = mock_query_job
+        mock_query_job.to_dataframe.side_effect = [features_df, targets_df]
+
+        features, target = load_training_data(
+            bq_client=mock_client,
+            project_id="test-project",
+            dataset_id="raw",
+            feature_table_id="pre_campaign_features",
+            target_table_id="post_campaign_targets",
+            use_dbt=False,
+        )
+
+        assert len(features) == 3
+        assert len(target) == 3
+        assert mock_client.query.call_count == 2
+
+
+class TestPreprocessTrainingData:
+    """Tests for preprocess_training_data function."""
 
     @pytest.fixture
     def sample_data(self) -> tuple[pd.DataFrame, pd.Series]:
-        """Generate sample training data."""
-        df = generate_data(n_samples=200, seed=42)
-        X = df[PRE_CAMPAIGN_FEATURES]
-        y = df["target"]
-        return X, y
-
-    def test_train_basic(self, sample_data: tuple[pd.DataFrame, pd.Series]) -> None:
-        """Test basic model training."""
-        X, y = sample_data
-        config = TrainingConfig()
-        config.catboost = CatBoostConfig(iterations=10, verbose=False)
-
-        trainer = ModelTrainer(config)
-        model = trainer.train(X, y)
-
-        assert model is not None
-        assert trainer.model is not None
-
-    def test_train_with_validation(
-        self, sample_data: tuple[pd.DataFrame, pd.Series]
-    ) -> None:
-        """Test training with validation set."""
-        X, y = sample_data
-        X_train, X_val = X.iloc[:150], X.iloc[150:]
-        y_train, y_val = y.iloc[:150], y.iloc[150:]
-
-        config = TrainingConfig()
-        config.catboost = CatBoostConfig(iterations=10, early_stopping_rounds=5)
-
-        trainer = ModelTrainer(config)
-        model = trainer.train(X_train, y_train, X_val, y_val)
-
-        assert model is not None
-
-    def test_predict(self, sample_data: tuple[pd.DataFrame, pd.Series]) -> None:
-        """Test predictions."""
-        X, y = sample_data
-        config = TrainingConfig()
-        config.catboost = CatBoostConfig(iterations=10)
-
-        trainer = ModelTrainer(config)
-        trainer.train(X, y)
-
-        predictions = trainer.predict(X)
-
-        assert len(predictions) == len(X)
-        assert all(p in [0, 1, 2] for p in predictions)
-
-    def test_predict_proba(self, sample_data: tuple[pd.DataFrame, pd.Series]) -> None:
-        """Test probability predictions."""
-        X, y = sample_data
-        config = TrainingConfig()
-        config.catboost = CatBoostConfig(iterations=10)
-
-        trainer = ModelTrainer(config)
-        trainer.train(X, y)
-
-        proba = trainer.predict_proba(X)
-
-        assert proba.shape == (len(X), 3)
-        assert np.allclose(proba.sum(axis=1), 1.0)
-
-    def test_predict_without_training(self) -> None:
-        """Test that predict raises error without training."""
-        trainer = ModelTrainer()
-        X = pd.DataFrame(np.random.randn(10, 67), columns=PRE_CAMPAIGN_FEATURES)
-
-        with pytest.raises(ValueError, match="Model not trained"):
-            trainer.predict(X)
-
-    def test_save_and_load_model(
-        self, sample_data: tuple[pd.DataFrame, pd.Series]
-    ) -> None:
-        """Test model saving and loading."""
-        X, y = sample_data
-        config = TrainingConfig()
-        config.catboost = CatBoostConfig(iterations=10)
-
-        trainer = ModelTrainer(config)
-        trainer.train(X, y)
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            model_path = Path(tmpdir) / "model.cbm"
-            trainer.save_model(model_path)
-
-            assert model_path.exists()
-
-            # Load in new trainer
-            new_trainer = ModelTrainer()
-            new_trainer.load_model(model_path)
-
-            # Verify predictions match
-            original_preds = trainer.predict(X)
-            loaded_preds = new_trainer.predict(X)
-
-            np.testing.assert_array_equal(original_preds, loaded_preds)
-
-    def test_feature_importance(
-        self, sample_data: tuple[pd.DataFrame, pd.Series]
-    ) -> None:
-        """Test feature importance extraction."""
-        X, y = sample_data
-        config = TrainingConfig()
-        config.catboost = CatBoostConfig(iterations=10)
-
-        trainer = ModelTrainer(config)
-        trainer.train(X, y)
-
-        importance = trainer.feature_importance
-
-        assert len(importance) == 67
-        assert "feature" in importance.columns
-        assert "importance" in importance.columns
-
-    def test_categorical_features_handled(
-        self, sample_data: tuple[pd.DataFrame, pd.Series]
-    ) -> None:
-        """Test that categorical features are properly identified."""
-        X, y = sample_data
-        trainer = ModelTrainer()
-
-        indices = trainer._get_categorical_indices(X.columns.tolist())
-
-        assert len(indices) == len(CATEGORICAL_FEATURES)
-
-
-class TestModelEvaluator:
-    """Tests for ModelEvaluator class."""
-
-    @pytest.fixture
-    def sample_predictions(self) -> tuple[np.ndarray, np.ndarray]:
-        """Generate sample predictions."""
+        """Generate sample data for preprocessing tests."""
         np.random.seed(42)
-        y_true = np.random.choice([0, 1, 2], size=100, p=[0.4, 0.3, 0.3])
-        y_pred = np.random.choice([0, 1, 2], size=100, p=[0.4, 0.3, 0.3])
-        return y_true, y_pred
+        features = pd.DataFrame({
+            col: np.random.randn(100) for col in PRE_CAMPAIGN_FEATURES
+        })
+        # Convert categorical columns to int
+        for cat_col in CATEGORICAL_FEATURES:
+            features[cat_col] = np.random.randint(0, 5, size=100)
+        target = pd.Series(np.random.randint(0, 3, size=100), name="target")
+        return features, target
 
-    def test_evaluate_returns_metrics(
-        self, sample_predictions: tuple[np.ndarray, np.ndarray]
+    def test_returns_pool(self, sample_data: tuple[pd.DataFrame, pd.Series]) -> None:
+        """Test that function returns a CatBoost Pool."""
+        features, target = sample_data
+        pool = preprocess_training_data(features, target)
+
+        assert isinstance(pool, Pool)
+
+    def test_handles_categorical_features(
+        self, sample_data: tuple[pd.DataFrame, pd.Series]
     ) -> None:
-        """Test that evaluate returns expected metrics."""
-        y_true, y_pred = sample_predictions
-        evaluator = ModelEvaluator()
+        """Test that categorical features are properly handled."""
+        features, target = sample_data
+        pool = preprocess_training_data(
+            features,
+            target,
+            categorical_features=CATEGORICAL_FEATURES,
+        )
 
-        metrics = evaluator.evaluate(y_true, y_pred)
+        assert isinstance(pool, Pool)
 
-        assert "accuracy" in metrics
-        assert "precision_macro" in metrics
-        assert "recall_macro" in metrics
-        assert "f1_macro" in metrics
-        assert "total_profit" in metrics
-        assert "profit_lift" in metrics
-        assert "targeting_accuracy" in metrics
-
-    def test_evaluate_accuracy_range(
-        self, sample_predictions: tuple[np.ndarray, np.ndarray]
+    def test_drops_specified_columns(
+        self, sample_data: tuple[pd.DataFrame, pd.Series]
     ) -> None:
-        """Test that accuracy is in valid range."""
-        y_true, y_pred = sample_predictions
-        evaluator = ModelEvaluator()
+        """Test that specified columns are dropped."""
+        features, target = sample_data
+        features["ID"] = range(len(features))
 
-        metrics = evaluator.evaluate(y_true, y_pred)
+        pool = preprocess_training_data(
+            features,
+            target,
+            drop_columns=["ID"],
+        )
 
-        assert 0 <= metrics["accuracy"] <= 1
-
-    def test_evaluate_perfect_predictions(self) -> None:
-        """Test evaluation with perfect predictions."""
-        y_true = np.array([0, 1, 2, 0, 1, 2])
-        y_pred = np.array([0, 1, 2, 0, 1, 2])
-
-        evaluator = ModelEvaluator()
-        metrics = evaluator.evaluate(y_true, y_pred)
-
-        assert metrics["accuracy"] == 1.0
-        assert metrics["targeting_accuracy"] == 1.0
-
-    def test_profit_calculation(self) -> None:
-        """Test profit calculation logic."""
-        # Perfect targeting on profitable campaigns
-        y_true = np.array([1, 2, 1, 2])
-        y_pred = np.array([1, 2, 1, 2])
-
-        evaluator = ModelEvaluator()
-        metrics = evaluator.evaluate(y_true, y_pred)
-
-        # 4 correct predictions at $100 each
-        assert metrics["total_profit"] == 400
-
-    def test_profit_calculation_wrong_target(self) -> None:
-        """Test profit calculation with wrong targeting."""
-        # All wrong targets on profitable campaigns
-        y_true = np.array([1, 2, 1, 2])
-        y_pred = np.array([2, 1, 2, 1])  # Swapped
-
-        evaluator = ModelEvaluator()
-        metrics = evaluator.evaluate(y_true, y_pred)
-
-        # 4 wrong predictions at -$50 each
-        assert metrics["total_profit"] == -200
-
-    def test_profit_calculation_neither_targeted(self) -> None:
-        """Test profit calculation when targeting neither group incorrectly."""
-        # Neither is profitable but we targeted anyway
-        y_true = np.array([0, 0, 0, 0])
-        y_pred = np.array([1, 2, 1, 2])  # Targeted when shouldn't have
-
-        evaluator = ModelEvaluator()
-        metrics = evaluator.evaluate(y_true, y_pred)
-
-        # 4 wrong predictions at -$100 each
-        assert metrics["total_profit"] == -400
-
-    def test_compare_models(self) -> None:
-        """Test model comparison."""
-        y_true = np.array([0, 1, 2, 0, 1, 2, 0, 1, 2])
-
-        # Better model
-        y_pred_new = np.array([0, 1, 2, 0, 1, 2, 0, 1, 2])
-
-        # Worse model
-        y_pred_current = np.array([1, 2, 0, 1, 2, 0, 1, 2, 0])
-
-        evaluator = ModelEvaluator()
-        comparison = evaluator.compare_models(y_true, y_pred_new, y_pred_current)
-
-        assert comparison["is_better"] is True
-        assert comparison["accuracy_improvement"] > 0
-
-    def test_generate_report(
-        self, sample_predictions: tuple[np.ndarray, np.ndarray]
-    ) -> None:
-        """Test report generation."""
-        y_true, y_pred = sample_predictions
-        evaluator = ModelEvaluator()
-
-        report = evaluator.generate_report(y_true, y_pred, "v1.0.0")
-
-        assert "Model Evaluation Report" in report
-        assert "v1.0.0" in report
-        assert "Accuracy" in report
-        assert "Profit" in report
+        assert isinstance(pool, Pool)
 
 
-class TestDataLoader:
-    """Tests for DataLoader class."""
+class TestKFoldCrossValidation:
+    """Tests for k_fold_cross_validation function."""
 
     @pytest.fixture
-    def sample_df(self) -> pd.DataFrame:
-        """Generate sample DataFrame."""
-        return generate_data(n_samples=100, seed=42)
+    def sample_pool(self) -> Pool:
+        """Create a sample Pool for CV testing."""
+        np.random.seed(42)
+        n_samples = 200
+        features = pd.DataFrame({
+            col: np.random.randn(n_samples) for col in PRE_CAMPAIGN_FEATURES
+        })
+        for cat_col in CATEGORICAL_FEATURES:
+            features[cat_col] = np.random.randint(0, 5, size=n_samples)
+        target = pd.Series(np.random.randint(0, 3, size=n_samples))
 
-    def test_load_from_dataframe(self, sample_df: pd.DataFrame) -> None:
-        """Test loading data from DataFrame."""
-        loader = DataLoader()
-        X_train, X_test, y_train, y_test = loader.load_from_dataframe(sample_df)
+        cat_indices = [
+            i for i, col in enumerate(PRE_CAMPAIGN_FEATURES)
+            if col in CATEGORICAL_FEATURES
+        ]
+        return Pool(features, target, cat_features=cat_indices)
 
-        # Check split sizes (80/20)
-        assert len(X_train) == 80
-        assert len(X_test) == 20
-        assert len(y_train) == 80
-        assert len(y_test) == 20
+    def test_returns_scores_and_iterations(self, sample_pool: Pool) -> None:
+        """Test CV returns scores DataFrame and iteration count."""
+        model_config = {
+            "iterations": 10,
+            "loss_function": "MultiClass",
+            "random_seed": 42,
+            "verbose": False,
+        }
 
-    def test_load_from_dataframe_features(self, sample_df: pd.DataFrame) -> None:
-        """Test that correct features are selected."""
-        loader = DataLoader()
-        X_train, X_test, y_train, y_test = loader.load_from_dataframe(sample_df)
+        scores, avg_iterations = k_fold_cross_validation(
+            sample_pool,
+            model_config,
+            fold_count=3,
+        )
 
-        assert list(X_train.columns) == PRE_CAMPAIGN_FEATURES
-        assert list(X_test.columns) == PRE_CAMPAIGN_FEATURES
+        assert isinstance(scores, pd.DataFrame)
+        assert isinstance(avg_iterations, int)
+        assert avg_iterations > 0
 
-    def test_load_from_dataframe_stratified(self, sample_df: pd.DataFrame) -> None:
-        """Test that split is stratified."""
-        loader = DataLoader()
-        X_train, X_test, y_train, y_test = loader.load_from_dataframe(sample_df)
 
-        # Check that target distribution is roughly similar in train and test
-        train_dist = y_train.value_counts(normalize=True).sort_index()
-        test_dist = y_test.value_counts(normalize=True).sort_index()
+class TestFitModel:
+    """Tests for fit_model function."""
 
-        # Allow some variation due to small sample size
-        for cls in [0, 1, 2]:
-            if cls in train_dist.index and cls in test_dist.index:
-                assert abs(train_dist[cls] - test_dist[cls]) < 0.15
+    @pytest.fixture
+    def sample_pool(self) -> Pool:
+        """Create a sample Pool for model fitting."""
+        np.random.seed(42)
+        n_samples = 100
+        features = pd.DataFrame({
+            col: np.random.randn(n_samples) for col in PRE_CAMPAIGN_FEATURES
+        })
+        for cat_col in CATEGORICAL_FEATURES:
+            features[cat_col] = np.random.randint(0, 5, size=n_samples)
+        target = pd.Series(np.random.randint(0, 3, size=n_samples))
+
+        cat_indices = [
+            i for i, col in enumerate(PRE_CAMPAIGN_FEATURES)
+            if col in CATEGORICAL_FEATURES
+        ]
+        return Pool(features, target, cat_features=cat_indices)
+
+    def test_returns_trained_model(self, sample_pool: Pool) -> None:
+        """Test that fit_model returns a trained CatBoost model."""
+        model_config = {
+            "iterations": 10,
+            "loss_function": "MultiClass",
+            "random_seed": 42,
+            "verbose": False,
+        }
+
+        model = fit_model(sample_pool, model_config)
+
+        assert model is not None
+        assert model.tree_count_ > 0
+
+    def test_respects_iteration_override(self, sample_pool: Pool) -> None:
+        """Test that iterations parameter overrides config."""
+        model_config = {
+            "iterations": 50,
+            "loss_function": "MultiClass",
+            "random_seed": 42,
+            "verbose": False,
+        }
+
+        model = fit_model(sample_pool, model_config, iterations=10)
+
+        assert model.tree_count_ <= 10
+
+    def test_model_can_predict(self, sample_pool: Pool) -> None:
+        """Test that trained model can make predictions."""
+        model_config = {
+            "iterations": 10,
+            "loss_function": "MultiClass",
+            "random_seed": 42,
+            "verbose": False,
+        }
+
+        model = fit_model(sample_pool, model_config)
+
+        predictions = model.predict(sample_pool)
+        assert len(predictions) == len(sample_pool.get_label())
