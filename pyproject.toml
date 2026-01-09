@@ -16,8 +16,6 @@ dependencies = [
     "litestar>=2.5",
     "msgspec>=0.18",
     "uvicorn[standard]>=0.27",
-    "pydantic>=2.6",
-    "pydantic-settings>=2.1",
 
     # GCP Integration
     "google-cloud-aiplatform>=1.40",
@@ -77,7 +75,7 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
 asyncio_mode = "auto"
-addopts = "-v --cov=src --cov-report=term-missing --cov-report=html"
+addopts = "-v --cov=src --cov-report=term-missing"
 
 [tool.coverage.run]
 source = ["src"]
