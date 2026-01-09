@@ -28,6 +28,7 @@ sources:
               - accepted_values:
                   arguments:
                     values: [0, 1, 2]
+                    quote: false
 
 models:
   - name: stg_raw
@@ -49,6 +50,7 @@ models:
           - accepted_values:
               arguments:
                 values: [0, 1, 2]
+                quote: false
 
       - name: row_modified
         description: "Flag indicating row was modified (imputed/deduped)"

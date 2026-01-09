@@ -88,6 +88,7 @@ models:
           - accepted_values:
               arguments:
                 values: [0, 1, 2]
+                quote: false
 
       - name: g1_21
         description: "Group 1 post-campaign feature"
