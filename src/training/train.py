@@ -1,5 +1,7 @@
 """Training functions for CatBoost model."""
 
+import tempfile
+
 import numpy as np
 import pandas as pd
 from catboost import CatBoost, Pool, cv
@@ -108,12 +110,17 @@ def k_fold_cross_validation(
     Returns:
         Tuple of (CV scores DataFrame, averaged optimal iteration count)
     """
+    config = model_config.copy()
+    config.setdefault("allow_writing_files", False)
+    config.setdefault("train_dir", tempfile.mkdtemp())
+
     scores, models = cv(
         pool,
-        model_config,
+        config,
         fold_count=fold_count,
         plot=False,
         return_models=True,
+        logging_level="Silent",
     )
 
     # Average iteration count across folds to prevent overfitting
@@ -142,6 +149,7 @@ def fit_model(
         Trained CatBoost model
     """
     config = model_config.copy()
+    config.setdefault("allow_writing_files", False)
     if iterations is not None:
         config["iterations"] = iterations
 

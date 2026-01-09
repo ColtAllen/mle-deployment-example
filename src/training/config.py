@@ -20,6 +20,7 @@ class CatBoostConfig(msgspec.Struct):
     verbose: bool = False
     task_type: str = "CPU"
     thread_count: int = -1
+    allow_writing_files: bool = False
 
     def to_dict(self) -> dict:
         """Convert to CatBoost parameter dict."""
@@ -35,6 +36,7 @@ class CatBoostConfig(msgspec.Struct):
             "verbose": self.verbose,
             "task_type": self.task_type,
             "thread_count": self.thread_count,
+            "allow_writing_files": self.allow_writing_files,
         }
 
 
