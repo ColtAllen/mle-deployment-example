@@ -3,9 +3,15 @@
 from __future__ import annotations
 
 import argparse
-from typing import Union, get_args, get_origin, get_type_hints
+from typing import TYPE_CHECKING, Union, get_args, get_origin, get_type_hints
 
 import msgspec
+from msgspec.structs import replace as struct_replace
+
+if TYPE_CHECKING:
+    from src.common.config import Settings
+
+__all__ = ["add_struct_to_parser", "apply_settings_overrides", "parse_args"]
 
 
 def add_struct_to_parser(
@@ -52,28 +58,89 @@ def add_struct_to_parser(
             )
 
 
-def merge_cli_overrides(
-    config_dict: dict,
-    args: argparse.Namespace,
-    struct_type: type[msgspec.Struct],
-) -> dict:
-    """Merge CLI arguments into config dict.
-
-    Only includes arguments that match fields in the struct type
-    and have non-None values.
+def parse_args(
+    description: str = "Application",
+    struct_types: list[type[msgspec.Struct]] | None = None,
+    extra_args: list[tuple[str, dict]] | None = None,
+) -> argparse.Namespace:
+    """Parse CLI arguments with optional struct fields and extra args.
 
     Args:
-        config_dict: Base config loaded from YAML
-        args: Parsed CLI arguments
-        struct_type: Target struct type for field name matching
+        description: Parser description
+        struct_types: List of msgspec.Struct types to add as CLI overrides
+        extra_args: List of (arg_name, kwargs) tuples for additional arguments
 
     Returns:
-        Merged config dict ready for msgspec.convert()
+        Parsed args namespace
     """
-    struct_fields = set(struct_type.__struct_fields__)
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument(
+        "--config",
+        type=str,
+        default="config.yaml",
+        help="Path to config.yaml file",
+    )
+
+    # Add struct fields as CLI overrides
+    for struct_type in struct_types or []:
+        add_struct_to_parser(parser, struct_type)
+
+    # Add extra arguments
+    for arg_name, kwargs in extra_args or []:
+        parser.add_argument(arg_name, **kwargs)
+
+    return parser.parse_args()
+
+
+def apply_settings_overrides(
+    settings: Settings,
+    args: argparse.Namespace,
+) -> Settings:
+    """Apply CLI argument overrides to Settings.
+
+    Uses msgspec.structs.replace() to create new Settings with overridden values.
+    Only applies non-None CLI args that match Settings fields.
+
+    Args:
+        settings: Base Settings from load_config()
+        args: Parsed CLI arguments
+
+    Returns:
+        New Settings instance with overrides applied
+    """
+    from src.data_etl.config_etl import DataETLConfig
+    from src.training.config_train import TrainingConfig
+
     args_dict = vars(args)
 
-    # Only include overrides for fields that exist in the struct
-    overrides = {k: v for k, v in args_dict.items() if v is not None and k in struct_fields}
+    # GCP overrides
+    gcp_overrides = {}
+    if args_dict.get("project_id"):
+        gcp_overrides["project_id"] = args_dict["project_id"]
+    if args_dict.get("dataset_id"):
+        gcp_overrides["dataset_id"] = args_dict["dataset_id"]
 
-    return {**config_dict, **overrides}
+    if gcp_overrides:
+        settings = struct_replace(settings, gcp=struct_replace(settings.gcp, **gcp_overrides))
+
+    # Data ETL overrides
+    etl_overrides = {
+        k: v for k, v in args_dict.items() if v is not None and k in DataETLConfig.__struct_fields__
+    }
+    if etl_overrides:
+        settings = struct_replace(
+            settings, data_etl=struct_replace(settings.data_etl, **etl_overrides)
+        )
+
+    # Training overrides
+    training_overrides = {
+        k: v
+        for k, v in args_dict.items()
+        if v is not None and k in TrainingConfig.__struct_fields__
+    }
+    if training_overrides:
+        settings = struct_replace(
+            settings, training=struct_replace(settings.training, **training_overrides)
+        )
+
+    return settings

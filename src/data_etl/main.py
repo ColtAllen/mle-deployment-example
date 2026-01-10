@@ -2,25 +2,30 @@
 
 import sys
 
-import msgspec
 import pandas as pd
 from loguru import logger
 
-from src.common.config import Settings
+from src.common.cli_utils import apply_settings_overrides
+from src.common.config import Settings, load_config
 from src.data_etl.bigquery import BigQueryClient, generate_data
-from src.data_etl.cli import parse_args
+from src.data_etl.cli_etl import parse_args
+
+__all__ = ["main"]
 
 
-def main() -> int:
+def main(*, settings: Settings | None = None) -> int:
     """Main entry point for data ETL pipeline.
+
+    Args:
+        settings: Optional Settings instance (loads from config if None)
 
     Returns:
         Exit code (0 for success, 1 for failure)
     """
-    config_dict, _args = parse_args()
-
-    # Coerce to Settings using msgspec
-    settings = msgspec.convert(config_dict, Settings)
+    if settings is None:
+        args = parse_args()
+        settings = load_config(args.config)
+        settings = apply_settings_overrides(settings, args)
 
     logger.info(f"Starting data ETL pipeline (env={settings.env})")
 

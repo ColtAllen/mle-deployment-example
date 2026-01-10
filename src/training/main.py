@@ -7,12 +7,14 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import shap
-from google.cloud import aiplatform, bigquery
+from google.cloud import aiplatform
 from loguru import logger
 from sklearn.metrics import accuracy_score, confusion_matrix
 
-from src.common.config import Settings
-from src.training.cli import parse_args
+from src.common.cli_utils import apply_settings_overrides
+from src.common.config import Settings, load_config
+from src.data_etl.bigquery import BigQueryClient
+from src.training.cli_train import parse_args
 from src.training.train import (
     calculate_profit_metrics,
     fit_model,
@@ -21,17 +23,26 @@ from src.training.train import (
     preprocess_training_data,
 )
 
+__all__ = ["main"]
 
-def main(*, settings: Settings, run_name: str) -> int:
+
+def main(*, settings: Settings | None = None, run_name: str | None = None) -> int:
     """Main entry point for training job.
 
     Args:
-        settings: Application settings
-        run_name: Name for this training run
+        settings: Optional Settings instance (loads from config if None)
+        run_name: Name for this training run (auto-generated if None)
 
     Returns:
         Exit code (0 for success, 1 for failure)
     """
+    if settings is None:
+        args = parse_args()
+        settings = load_config(args.config)
+        settings = apply_settings_overrides(settings, args)
+    if run_name is None:
+        run_name = f"training-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}"
+
     logger.info(f"Starting training run: {run_name}")
 
     # Initialize Vertex AI
@@ -44,14 +55,16 @@ def main(*, settings: Settings, run_name: str) -> int:
     )
 
     # Load data from BigQuery
-    bq_client = bigquery.Client(project=settings.gcp.project_id)
+    bq_client = BigQueryClient(
+        project_id=settings.gcp.project_id,
+        dataset_id=settings.gcp.dataset_id,
+    )
 
     features, target = load_training_data(
         bq_client=bq_client,
-        project_id=settings.gcp.project_id,
-        dataset_id=settings.gcp.dataset_id,
         feature_table_id=settings.gcp.feature_table_id,
         target_table_id=settings.gcp.target_table_id,
+        target_column="target",
     )
 
     # Preprocess data
@@ -170,11 +183,4 @@ def main(*, settings: Settings, run_name: str) -> int:
 
 
 if __name__ == "__main__":
-    settings, args = parse_args()
-    logger.info(f"Loaded config from {args.config}")
-
-    # Generate version if not provided
-    version = args.version or datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-    run_name = f"training-{version}"
-
-    sys.exit(main(settings=settings, run_name=run_name))
+    sys.exit(main())

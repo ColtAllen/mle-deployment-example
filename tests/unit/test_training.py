@@ -8,7 +8,7 @@ import pytest
 from catboost import Pool
 
 from src.serving.constants import CATEGORICAL_FEATURES, PRE_CAMPAIGN_FEATURES
-from src.training.config import CatBoostConfig, TrainingConfig
+from src.training.config_train import CatBoostConfig, TrainingConfig
 from src.training.train import (
     fit_model,
     k_fold_cross_validation,
@@ -72,37 +72,32 @@ class TestTrainingConfig:
 class TestLoadTrainingData:
     """Tests for load_training_data function."""
 
-    def test_load_from_bigquery_mode(self) -> None:
-        """Test loading data from BigQuery (use_dbt=False)."""
+    def test_load_from_bigquery(self) -> None:
+        """Test loading data from BigQuery using BigQueryClient."""
         mock_client = MagicMock()
 
         features_df = pd.DataFrame(
             {
+                "ID": [1, 2, 3],
                 "feature1": [1.0, 2.0, 3.0],
                 "feature2": [4.0, 5.0, 6.0],
             }
         )
-        targets_df = pd.DataFrame({"target": [0, 1, 2]})
+        targets_df = pd.DataFrame({"ID": [1, 2, 3], "target": [0, 1, 2]})
 
-        # Mock list_rows to return different results for each call
-        mock_features_iterator = MagicMock()
-        mock_features_iterator.to_dataframe.return_value = features_df
-        mock_targets_iterator = MagicMock()
-        mock_targets_iterator.to_dataframe.return_value = targets_df
-        mock_client.list_rows.side_effect = [mock_features_iterator, mock_targets_iterator]
+        # Mock load method to return different results for each call
+        mock_client.load.side_effect = [features_df, targets_df]
 
         features, target = load_training_data(
             bq_client=mock_client,
-            project_id="test-project",
-            dataset_id="raw",
             feature_table_id="pre_campaign_features",
             target_table_id="post_campaign_targets",
-            use_dbt=False,
+            target_column="target",
         )
 
         assert len(features) == 3
         assert len(target) == 3
-        assert mock_client.list_rows.call_count == 2
+        assert mock_client.load.call_count == 2
 
 
 class TestPreprocessTrainingData:

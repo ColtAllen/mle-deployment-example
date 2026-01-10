@@ -2,6 +2,8 @@
 
 import msgspec
 
+__all__ = ["CatBoostConfig", "TrainingConfig"]
+
 
 class CatBoostConfig(msgspec.Struct):
     """CatBoost hyperparameters.

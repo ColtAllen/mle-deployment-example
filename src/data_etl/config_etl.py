@@ -2,6 +2,8 @@
 
 import msgspec
 
+__all__ = ["DataETLConfig"]
+
 
 class DataETLConfig(msgspec.Struct):
     """Configuration for data ETL pipeline.

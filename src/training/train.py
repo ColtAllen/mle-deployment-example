@@ -3,8 +3,17 @@
 import numpy as np
 import pandas as pd
 from catboost import CatBoost, Pool, cv
-from google.cloud import bigquery
 from loguru import logger
+
+from src.data_etl.bigquery import BigQueryClient
+
+__all__ = [
+    "calculate_profit_metrics",
+    "fit_model",
+    "k_fold_cross_validation",
+    "load_training_data",
+    "preprocess_training_data",
+]
 
 
 def calculate_profit_metrics(
@@ -80,19 +89,15 @@ def calculate_profit_metrics(
 
 def load_training_data(
     *,
-    bq_client: bigquery.Client,
-    project_id: str,
-    dataset_id: str,
+    bq_client: BigQueryClient,
     feature_table_id: str,
     target_table_id: str,
-    target_column: str = "target",
+    target_column: str,
 ) -> tuple[pd.DataFrame, pd.Series]:
     """Load and validate training data from BigQuery.
 
     Args:
-        bq_client: BigQuery client
-        project_id: GCP project ID
-        dataset_id: BigQuery dataset ID
+        bq_client: BigQueryClient instance
         feature_table_id: Feature table ID
         target_table_id: Target table ID
         target_column: Name of target column
@@ -104,22 +109,14 @@ def load_training_data(
         ValueError: If row counts don't match or IDs don't align
     """
     try:
-        dataset_ref = bigquery.DatasetReference(project_id, dataset_id)
-        feature_table_ref = bigquery.TableReference(dataset_ref, feature_table_id)
-        target_table_ref = bigquery.TableReference(dataset_ref, target_table_id)
+        features = bq_client.load(table_id=feature_table_id)
+        targets_df = bq_client.load(table_id=target_table_id)
 
-        features = bq_client.list_rows(feature_table_ref).to_dataframe()
-        targets_df = bq_client.list_rows(target_table_ref).to_dataframe()
-
-        # Sort by ID and validate alignment
+        # Sort by ID
         features = features.sort_values("ID").reset_index(drop=True)
         targets_df = targets_df.sort_values("ID").reset_index(drop=True)
 
-        if len(features) != len(targets_df):
-            raise ValueError(
-                f"Row count mismatch: features={len(features)}, targets={len(targets_df)}"
-            )
-
+        # Validate ID row count and alignment
         if not features["ID"].equals(targets_df["ID"]):
             raise ValueError("ID columns do not match between features and targets")
 

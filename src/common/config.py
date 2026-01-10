@@ -8,8 +8,15 @@ from pathlib import Path
 
 import msgspec
 
-from src.data_etl.config import DataETLConfig
-from src.training.config import CatBoostConfig, TrainingConfig
+from src.data_etl.config_etl import DataETLConfig
+from src.training.config_train import CatBoostConfig, TrainingConfig
+
+__all__ = [
+    "GCPConfig",
+    "Settings",
+    "VertexAIConfig",
+    "load_config",
+]
 
 
 class GCPConfig(msgspec.Struct):

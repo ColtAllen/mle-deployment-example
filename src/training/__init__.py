@@ -1,6 +1,6 @@
 """Training module for customer profitability prediction model."""
 
-from src.training.config import CatBoostConfig, TrainingConfig
+from src.training.config_train import CatBoostConfig, TrainingConfig
 from src.training.train import (
     calculate_profit_metrics,
     fit_model,

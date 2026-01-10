@@ -8,6 +8,13 @@ import pandas as pd
 from google.cloud import bigquery, storage
 from loguru import logger
 
+__all__ = [
+    "BigQueryClient",
+    "generate_data",
+    "load_from_bigquery",
+    "write_to_bigquery",
+]
+
 
 class BigQueryClient:
     """BigQuery client for table operations.
@@ -47,7 +54,7 @@ class BigQueryClient:
         """BigQuery dataset ID."""
         return self._dataset_id
 
-    def get_row_count(self, *, table_id: str) -> int:
+    def _get_row_count(self, *, table_id: str) -> int:
         """Get current row count for a table.
 
         Args:
@@ -95,7 +102,7 @@ class BigQueryClient:
         *,
         df: pd.DataFrame,
         table_id: str,
-        if_exists: str = "append",
+        if_exists: str,
     ) -> None:
         """Write DataFrame to BigQuery table.
 
@@ -106,7 +113,6 @@ class BigQueryClient:
         Args:
             df: DataFrame to write
             table_id: Target table name
-            if_exists: 'fail', 'replace', or 'append'
 
         Raises:
             ValueError: If if_exists is not valid
@@ -117,7 +123,7 @@ class BigQueryClient:
             raise ValueError(f"if_exists must be one of {valid_options}")
 
         # Get current row count for ID offset
-        current_count = self.get_row_count(table_id=table_id)
+        current_count = self._get_row_count(table_id=table_id)
 
         # Add metadata columns
         df_copy = df.copy()
@@ -139,54 +145,6 @@ class BigQueryClient:
         except Exception as e:
             logger.error(f"Failed to write to BigQuery: {e}")
             raise
-
-
-# Keep standalone functions for backwards compatibility during transition
-def load_from_bigquery(
-    *,
-    project_id: str,
-    dataset_id: str,
-    table_id: str,
-) -> pd.DataFrame:
-    """Load data from BigQuery table.
-
-    Convenience function that creates a temporary client.
-    For multiple operations, use BigQueryClient directly.
-
-    Args:
-        project_id: GCP project ID
-        dataset_id: BigQuery dataset ID
-        table_id: BigQuery table ID
-
-    Returns:
-        DataFrame with table contents
-    """
-    client = BigQueryClient(project_id=project_id, dataset_id=dataset_id)
-    return client.load(table_id=table_id)
-
-
-def write_to_bigquery(
-    *,
-    df: pd.DataFrame,
-    project_id: str,
-    dataset_id: str,
-    table_id: str,
-    if_exists: str = "append",
-) -> None:
-    """Write DataFrame to BigQuery table.
-
-    Convenience function that creates a temporary client.
-    For multiple operations, use BigQueryClient directly.
-
-    Args:
-        df: DataFrame to write
-        project_id: GCP project ID
-        dataset_id: BigQuery dataset ID
-        table_id: BigQuery table ID
-        if_exists: What to do if table exists ('fail', 'replace', 'append')
-    """
-    client = BigQueryClient(project_id=project_id, dataset_id=dataset_id)
-    client.write(df=df, table_id=table_id, if_exists=if_exists)
 
 
 def generate_data(
@@ -214,14 +172,13 @@ def generate_data(
     Returns:
         DataFrame with sampled data
     """
-    # Load from GCS or local
-    if gcs_bucket:
-        original = _load_from_gcs(bucket=gcs_bucket, blob_path=source_path)
-    else:
-        original = pd.read_csv(source_path)
+    # Load original dataset from GCS
+    original = _load_from_gcs(bucket=gcs_bucket, blob_path=source_path)
 
+    # Set random seed
     rng = np.random.default_rng(seed)
 
+    # Based on drift probability, generate invalid and drifting data, or just randomly sample orginal data.
     if rng.random() < drift_probability:
         return _drift_data(
             df=original,
@@ -277,7 +234,7 @@ def _drift_data(
 
     match effects:
         case "nulls":
-            null_rate = rng.uniform(0.05, 0.15)
+            null_rate = rng.uniform(0.01, 0.05)
             df = df.mask(rng.random(df.shape) < null_rate)
         case "out_of_range":
             for col in rng.choice(numeric_cols, size=min(3, len(numeric_cols)), replace=False):
