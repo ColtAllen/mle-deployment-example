@@ -10,6 +10,10 @@ gcp:
 training:
   test_size: 0.20
   random_state: 38
+  target_classes:
+    0: neither
+    1: group_1
+    2: group_2
   categorical_features:
   - c_5
   - c_6

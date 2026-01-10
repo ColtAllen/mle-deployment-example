@@ -52,6 +52,7 @@ class TrainingConfig(msgspec.Struct):
 
     test_size: float
     random_state: int
+    target_classes: dict[int, str]
     categorical_features: list[str]
     drop_columns: list[str]
     k_folds_cv: int

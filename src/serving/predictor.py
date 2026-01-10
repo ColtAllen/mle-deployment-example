@@ -10,8 +10,8 @@ from google.cloud import aiplatform, storage
 from loguru import logger
 
 from src.common.config import Settings
-from src.serving.constants import PRE_CAMPAIGN_FEATURES
 from src.serving.exceptions import ModelNotFoundError, PredictionError
+from src.serving.schemas import get_pre_campaign_features
 
 
 class VertexAIPredictor:
@@ -92,7 +92,7 @@ class VertexAIPredictor:
 
         try:
             df = pd.DataFrame(features_list)
-            df = df[PRE_CAMPAIGN_FEATURES]
+            df = df[get_pre_campaign_features()]
 
             if self._model is None:
                 raise PredictionError("Model not initialized - call load_model() first")

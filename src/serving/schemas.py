@@ -1,10 +1,28 @@
 """msgspec schemas for the serving module."""
 
+import json
 from datetime import UTC, datetime
+from functools import lru_cache
+from pathlib import Path
 
 import msgspec
 
-from src.serving.constants import PRE_CAMPAIGN_FEATURES, TARGET_CLASSES
+from src.common.config import load_config
+
+DEMO_FEATURES_PATH = Path(__file__).parent / "demo_features.json"
+
+
+@lru_cache
+def get_pre_campaign_features() -> list[str]:
+    """Load feature names from demo_features.json."""
+    with DEMO_FEATURES_PATH.open() as f:
+        return list(json.load(f).keys())
+
+
+@lru_cache
+def get_target_classes() -> dict[int, str]:
+    """Load target class mappings from config."""
+    return load_config().training.target_classes
 
 
 class PredictionRequest(msgspec.Struct):
@@ -17,10 +35,11 @@ class PredictionRequest(msgspec.Struct):
 
     def __post_init__(self) -> None:
         """Validate required features are present."""
-        missing = set(PRE_CAMPAIGN_FEATURES) - set(self.features.keys())
+        expected = get_pre_campaign_features()
+        missing = set(expected) - set(self.features.keys())
         if missing:
             raise ValueError(f"Missing required features: {sorted(missing)}")
-        extra = set(self.features.keys()) - set(PRE_CAMPAIGN_FEATURES)
+        extra = set(self.features.keys()) - set(expected)
         if extra:
             raise ValueError(f"Unknown features: {sorted(extra)}")
 
@@ -49,7 +68,7 @@ class PredictionResponse(msgspec.Struct):
         Returns:
             PredictionResponse with interpretation
         """
-        interpretation = TARGET_CLASSES.get(prediction, f"unknown_class_{prediction}")
+        interpretation = get_target_classes().get(prediction, f"unknown_class_{prediction}")
         return cls(
             prediction=prediction,
             interpretation=interpretation,

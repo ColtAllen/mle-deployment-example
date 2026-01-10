@@ -24,23 +24,3 @@ class PredictionError(PipelineError):
 
     def __init__(self, message: str, details: dict | None = None) -> None:
         super().__init__(f"Prediction failed: {message}", details)
-
-
-class DataValidationError(PipelineError):
-    """Raised when data validation fails."""
-
-    def __init__(
-        self,
-        message: str,
-        invalid_fields: list[str] | None = None,
-        details: dict | None = None,
-    ) -> None:
-        super().__init__(f"Data validation failed: {message}", details)
-        self.invalid_fields = invalid_fields or []
-
-
-class ConfigurationError(PipelineError):
-    """Raised when configuration is invalid or missing."""
-
-    def __init__(self, message: str, details: dict | None = None) -> None:
-        super().__init__(f"Configuration error: {message}", details)
