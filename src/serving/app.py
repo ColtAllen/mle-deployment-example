@@ -9,7 +9,7 @@ from litestar.di import Provide
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR, HTTP_503_SERVICE_UNAVAILABLE
 from loguru import logger
 
-from src.config import Settings, get_settings
+from src.common.config import Settings, load_config
 from src.serving.exceptions import ModelNotFoundError, PredictionError
 from src.serving.predictor import VertexAIPredictor
 from src.serving.routes.health import HealthController
@@ -46,7 +46,7 @@ def prediction_error_handler(request: Request, exc: PredictionError) -> Response
 
 def create_app(settings: Settings | None = None) -> Litestar:
     """Create Litestar application."""
-    settings = settings or get_settings()
+    settings = settings or load_config()
 
     @asynccontextmanager
     async def lifespan(app: Litestar) -> AsyncGenerator[None]:

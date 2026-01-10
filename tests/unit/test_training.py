@@ -1,6 +1,6 @@
 """Unit tests for training module."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import numpy as np
 import pandas as pd
@@ -71,32 +71,6 @@ class TestTrainingConfig:
 
 class TestLoadTrainingData:
     """Tests for load_training_data function."""
-
-    def test_load_from_csv_mode(self) -> None:
-        """Test loading data from CSV files (use_dbt=True)."""
-        features_df = pd.DataFrame(
-            {
-                "feature1": [1.0, 2.0, 3.0],
-                "feature2": [4.0, 5.0, 6.0],
-            }
-        )
-        targets_df = pd.DataFrame({"target": [0, 1, 2]})
-
-        with patch("src.training.train.pd.read_csv") as mock_read:
-            mock_read.side_effect = [features_df, targets_df]
-
-            mock_client = MagicMock()
-            features, target = load_training_data(
-                bq_client=mock_client,
-                project_id="test",
-                dataset_id="raw",
-                feature_table_id="test_features",
-                target_table_id="test_targets",
-                use_dbt=True,
-            )
-
-            assert len(features) == 3
-            assert len(target) == 3
 
     def test_load_from_bigquery_mode(self) -> None:
         """Test loading data from BigQuery (use_dbt=False)."""

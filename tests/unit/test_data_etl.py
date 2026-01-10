@@ -8,7 +8,6 @@ import pytest
 from src.data_etl.bigquery import (
     generate_data,
     load_from_bigquery,
-    load_from_csv,
     write_to_bigquery,
 )
 
@@ -68,29 +67,6 @@ class TestGenerateData:
 
             # Data should be different (at least one value)
             assert not result1.equals(result2)
-
-
-class TestLoadFromCsv:
-    """Tests for load_from_csv function."""
-
-    def test_load_from_csv_returns_tuple(self) -> None:
-        """Test that load_from_csv returns features and target."""
-        features_df = pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]})
-        targets_df = pd.DataFrame({"target": [0, 1, 2]})
-
-        with patch("src.data_etl.bigquery.pd.read_csv") as mock_read:
-            mock_read.side_effect = [features_df, targets_df]
-
-            features, target = load_from_csv(
-                "features.csv",
-                "targets.csv",
-                target_column="target",
-            )
-
-            assert isinstance(features, pd.DataFrame)
-            assert isinstance(target, pd.Series)
-            assert len(features) == 3
-            assert len(target) == 3
 
 
 class TestLoadFromBigQuery:

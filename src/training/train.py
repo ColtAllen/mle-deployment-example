@@ -7,7 +7,79 @@ from google.cloud import bigquery
 from loguru import logger
 
 
+def calculate_profit_metrics(
+    *,
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+) -> dict[str, float]:
+    """Calculate business profit metrics vs uniform random baseline.
+
+    Args:
+        y_true: True target values
+        y_pred: Predicted target values
+
+    Returns:
+        Dict with profit metrics:
+        - model_profit: Total profit from model predictions
+        - baseline_profit: Expected profit from random guessing
+        - profit_lift: Ratio of model to baseline profit
+        - targeting_accuracy: Accuracy on profitable campaigns only
+    """
+    payoffs = {
+        "correct_target": 100,
+        "wrong_target": -50,
+        "neither_targeted": -100,
+        "neither_skipped": 0,
+    }
+
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+
+    neither_mask = y_true == 0
+    correct_mask = y_true == y_pred
+
+    profit = np.where(
+        neither_mask,
+        np.where(y_pred == 0, payoffs["neither_skipped"], payoffs["neither_targeted"]),
+        np.where(
+            correct_mask,
+            payoffs["correct_target"],
+            np.where(y_pred == 0, payoffs["neither_skipped"], payoffs["wrong_target"]),
+        ),
+    )
+
+    model_profit = profit.sum()
+
+    # Baseline: uniform random (1/3 each class)
+    baseline_per_sample = np.where(
+        neither_mask,
+        (1 / 3) * payoffs["neither_skipped"] + (2 / 3) * payoffs["neither_targeted"],
+        (1 / 3) * payoffs["correct_target"]
+        + (1 / 3) * payoffs["neither_skipped"]
+        + (1 / 3) * payoffs["wrong_target"],
+    )
+    baseline_profit = baseline_per_sample.sum()
+
+    profit_lift = model_profit / baseline_profit if baseline_profit != 0 else 0
+
+    # Targeting accuracy on profitable campaigns only
+    profitable_mask = y_true != 0
+    targeting_accuracy = (
+        (y_true[profitable_mask] == y_pred[profitable_mask]).mean()
+        if profitable_mask.sum() > 0
+        else 0.0
+    )
+
+    return {
+        "model_profit": float(model_profit),
+        "baseline_profit": float(baseline_profit),
+        "profit_lift": float(profit_lift),
+        "targeting_accuracy": float(targeting_accuracy),
+    }
+
+
 def load_training_data(
+    *,
     bq_client: bigquery.Client,
     project_id: str,
     dataset_id: str,
@@ -15,7 +87,7 @@ def load_training_data(
     target_table_id: str,
     target_column: str = "target",
 ) -> tuple[pd.DataFrame, pd.Series]:
-    """Load preprocessed features and target data from BigQuery or local files.
+    """Load and validate training data from BigQuery.
 
     Args:
         bq_client: BigQuery client
@@ -27,6 +99,9 @@ def load_training_data(
 
     Returns:
         Tuple of (features DataFrame, target Series)
+
+    Raises:
+        ValueError: If row counts don't match or IDs don't align
     """
     try:
         dataset_ref = bigquery.DatasetReference(project_id, dataset_id)
@@ -34,11 +109,23 @@ def load_training_data(
         target_table_ref = bigquery.TableReference(dataset_ref, target_table_id)
 
         features = bq_client.list_rows(feature_table_ref).to_dataframe()
-        target = bq_client.list_rows(target_table_ref).to_dataframe()[target_column].copy()
+        targets_df = bq_client.list_rows(target_table_ref).to_dataframe()
 
-        # TODO: modify to sort values by ID, merge and ensure row counts match
-        validate = features.merge(target, on="ID")
-        logger.info(f"Loaded {len(features)} feature rows, {len(target)} target rows from BigQuery")
+        # Sort by ID and validate alignment
+        features = features.sort_values("ID").reset_index(drop=True)
+        targets_df = targets_df.sort_values("ID").reset_index(drop=True)
+
+        if len(features) != len(targets_df):
+            raise ValueError(
+                f"Row count mismatch: features={len(features)}, targets={len(targets_df)}"
+            )
+
+        if not features["ID"].equals(targets_df["ID"]):
+            raise ValueError("ID columns do not match between features and targets")
+
+        target = targets_df[target_column]
+        logger.info(f"Loaded {len(features)} rows from BigQuery (validated)")
+
         return features, target
 
     except Exception as e:
@@ -47,10 +134,11 @@ def load_training_data(
 
 
 def preprocess_training_data(
+    *,
     features: pd.DataFrame,
     target: pd.Series,
-    categorical_features: list[str] | None,
-    drop_columns: list[str] | None,
+    categorical_features: list[str],
+    drop_columns: list[str],
 ) -> Pool:
     """Preprocess training data into CatBoost Pool.
 
@@ -65,23 +153,17 @@ def preprocess_training_data(
     """
     features = features.drop(columns=drop_columns, errors="ignore").copy()
 
-    # TODO: This should already be handled by dbt
-    # # Convert integer columns to float (except categoricals)
-    # int_cols = features.select_dtypes(include="int").columns
-    # convert_to_float = [col for col in int_cols if col not in categorical_features]
-    # if convert_to_float:
-    #     features[convert_to_float] = features[convert_to_float].astype("float64")
-
     # Filter categorical features to only those present in data
-    cat_features = [c for c in (categorical_features or []) if c in features.columns]
+    cat_features = [c for c in categorical_features if c in features.columns]
 
     return Pool(features, target, cat_features=cat_features)
 
 
 def k_fold_cross_validation(
+    *,
     pool: Pool,
     model_config: dict,
-    k_folds_cv: int = 5,
+    k_folds_cv: int,
 ) -> tuple[pd.DataFrame, int]:
     """Perform k-fold cross-validation and return averaged optimal iteration count.
 
@@ -94,11 +176,7 @@ def k_fold_cross_validation(
         Tuple of (CV scores DataFrame, averaged optimal iteration count)
     """
     config = model_config.copy()
-    # TODO: remove (or edit unit test so this stops happening)
-    # config.setdefault("allow_writing_files", False)
-    # config.setdefault("train_dir", tempfile.mkdtemp())
 
-    # TODO: can logging level be reported in console? retain if so
     scores, models = cv(
         pool=pool,
         params=config,
@@ -108,15 +186,16 @@ def k_fold_cross_validation(
 
     # Take median iteration count across folds to prevent overfitting
     n_trees_per_fold = [model.tree_count_ for model in models]
-    avg_iterations = int(np.floor(np.median(n_trees_per_fold)))
+    med_iterations = int(np.floor(np.median(n_trees_per_fold)))
 
     logger.info(f"CV iterations per fold: {n_trees_per_fold}")
-    logger.info(f"Averaged optimal iterations: {avg_iterations}")
+    logger.info(f"Averaged optimal iterations: {med_iterations}")
 
-    return scores, avg_iterations
+    return scores, med_iterations
 
 
 def fit_model(
+    *,
     pool: Pool,
     model_config: dict,
     iterations: int,
@@ -132,10 +211,8 @@ def fit_model(
         Trained CatBoost model
     """
     config = model_config.copy()
-    # TODO: remove this (or edit test)
-    # config.setdefault("allow_writing_files", False)
 
-    # this model is being fit to the full dataset; iterations needed to prevent overfitting
+    # Because prod model is being fit to full dataset, iterations needed to prevent overfitting
     config["iterations"] = iterations
 
     model = CatBoost(config)

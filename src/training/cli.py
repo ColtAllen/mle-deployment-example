@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import argparse
 
-from src.cli_utils import add_struct_to_parser
-from src.config import Settings, load_config
+from src.common.cli_utils import add_struct_to_parser
+from src.common.config import Settings, load_config
 from src.training.config import TrainingConfig
 
 

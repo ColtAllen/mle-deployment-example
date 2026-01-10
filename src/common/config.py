@@ -13,33 +13,39 @@ from src.training.config import CatBoostConfig, TrainingConfig
 
 
 class GCPConfig(msgspec.Struct):
-    """GCP resource configuration."""
+    """GCP resource configuration.
 
-    project_id: str = "colt-allen-code-challenge"
-    region: str = "europe-west3"
-    dataset_id: str = "bq_code_challenge"
-    feature_table_id: str = "mart_features"
-    target_table_id: str = "mart_targets"
+    All fields are mandatory - must be specified in config.yaml.
+    """
+
+    project_id: str
+    region: str
+    dataset_id: str
+    feature_table_id: str
+    target_table_id: str
 
 
 class VertexAIConfig(msgspec.Struct):
     """Vertex AI experiment configuration."""
 
-    experiment_name: str = "code-challenge-catboost"
-    experiment_description: str = ""
-    staging_bucket: str = ""
-    model_id: str = ""
+    experiment_name: str
+    staging_bucket: str
+    model_id: str
+    experiment_description: str = ""  # Operational - empty default ok
 
 
 class Settings(msgspec.Struct):
-    """Application settings loaded from config.yaml."""
+    """Application settings loaded from config.yaml.
 
-    env: str = "local"
-    gcp: GCPConfig = msgspec.field(default_factory=lambda: GCPConfig())
-    training: TrainingConfig = msgspec.field(default_factory=lambda: TrainingConfig())
-    catboost: CatBoostConfig = msgspec.field(default_factory=lambda: CatBoostConfig())
-    vertex_ai: VertexAIConfig = msgspec.field(default_factory=lambda: VertexAIConfig())
-    data_etl: DataETLConfig = msgspec.field(default_factory=lambda: DataETLConfig())
+    All nested configs are mandatory - must be fully specified in config.yaml.
+    """
+
+    gcp: GCPConfig
+    training: TrainingConfig
+    catboost: CatBoostConfig
+    vertex_ai: VertexAIConfig
+    data_etl: DataETLConfig
+    env: str = "local"  # Operational - default to local
 
     @property
     def is_local(self) -> bool:
@@ -65,20 +71,14 @@ def load_config(path: str = "config.yaml") -> Settings:
 
     Returns:
         Settings instance with loaded configuration
+
+    Raises:
+        FileNotFoundError: If config file does not exist
+        msgspec.ValidationError: If config is missing required fields
     """
     config_path = Path(path)
     if not config_path.exists():
-        return Settings()
+        raise FileNotFoundError(f"Config file not found: {path}")
 
     with config_path.open("rb") as f:
         return msgspec.yaml.decode(f.read(), type=Settings)
-
-
-def get_config() -> Settings:
-    """Get cached settings instance."""
-    return load_config()
-
-
-def get_settings() -> Settings:
-    """Alias for get_config (backwards compatibility)."""
-    return get_config()

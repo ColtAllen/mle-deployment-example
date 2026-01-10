@@ -4,15 +4,10 @@ import sys
 
 import msgspec
 import pandas as pd
-from google.cloud import bigquery
 from loguru import logger
 
-from src.config import Settings
-from src.data_etl.bigquery import (
-    generate_data,
-    load_from_bigquery,
-    write_to_bigquery,
-)
+from src.common.config import Settings
+from src.data_etl.bigquery import BigQueryClient, generate_data
 from src.data_etl.cli import parse_args
 
 
@@ -29,28 +24,22 @@ def main() -> int:
 
     logger.info(f"Starting data ETL pipeline (env={settings.env})")
 
-    client = bigquery.Client(project=settings.gcp.project_id)
+    bq = BigQueryClient(
+        project_id=settings.gcp.project_id,
+        dataset_id=settings.gcp.dataset_id,
+    )
 
     # Check if target table has data
-    has_data = False
-    try:
-        existing_data = load_from_bigquery(
-            project_id=settings.gcp.project_id,
-            dataset_id=settings.gcp.dataset_id,
-            table_id=settings.gcp.feature_table_id,
-            client=client,
-        )
-        has_data = len(existing_data) > 0
-    except Exception as e:
-        logger.warning(f"Could not load existing data: {e}")
-        has_data = False
+    row_count = bq.get_row_count(table_id=settings.gcp.feature_table_id)
 
-    if has_data:
+    if row_count > 0:
         # Generate synthetic data based on original
-        logger.info("Table has data, generating synthetic samples...")
+        logger.info(f"Table has {row_count} rows, generating synthetic samples...")
         df = generate_data(
             source_path=settings.data_etl.source_path,
             n_samples=settings.data_etl.n_samples,
+            categorical_features=settings.training.categorical_features,
+            gcs_bucket=settings.data_etl.gcs_bucket,
             seed=settings.data_etl.seed,
         )
     else:
@@ -58,14 +47,10 @@ def main() -> int:
         logger.info("Table empty, loading original data...")
         df = pd.read_csv(settings.data_etl.source_path)
 
-    # Write to BigQuery
-    write_to_bigquery(
+    # Write to BigQuery (automatically adds ID and LOAD_TIMESTAMP)
+    bq.write(
         df=df,
-        project_id=settings.gcp.project_id,
-        dataset_id=settings.gcp.dataset_id,
         table_id=settings.gcp.feature_table_id,
-        if_exists="append",
-        client=client,
     )
 
     logger.info(f"Wrote {len(df)} rows to BigQuery")

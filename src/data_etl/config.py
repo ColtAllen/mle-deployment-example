@@ -4,8 +4,12 @@ import msgspec
 
 
 class DataETLConfig(msgspec.Struct):
-    """Configuration for data ETL pipeline."""
+    """Configuration for data ETL pipeline.
 
-    source_path: str = "data/raw/customerGroups.csv"
-    n_samples: int = 1000
-    seed: int | None = None
+    Mandatory fields must be specified in config.yaml.
+    """
+
+    source_path: str
+    n_samples: int
+    gcs_bucket: str | None = None  # Operational - None means local file
+    seed: int | None = None  # Operational - None means random

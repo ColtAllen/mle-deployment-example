@@ -1,7 +1,7 @@
 """Constants for the ML pipeline.
 
-Feature lists, categorical features, and business metrics extracted from
-the exploratory notebooks (eda.ipynb, model_tuning.ipynb).
+Feature column names and target class definitions derived from data schema.
+Categorical features are config-driven (see TrainingConfig.categorical_features).
 """
 
 from typing import Final
@@ -24,10 +24,6 @@ POST_CAMPAIGN_FEATURES: Final[list[str]] = ["g1_21", "g2_21", "c_28"]
 
 # All features (pre + post campaign)
 ALL_FEATURES: Final[list[str]] = PRE_CAMPAIGN_FEATURES + POST_CAMPAIGN_FEATURES
-
-# Categorical features identified in EDA
-# These have low cardinality (2-5 unique values)
-CATEGORICAL_FEATURES: Final[list[str]] = ["c_5", "c_6", "c_7", "c_8", "c_24"]
 
 # Target class definitions
 TARGET_CLASSES: Final[dict[int, str]] = {

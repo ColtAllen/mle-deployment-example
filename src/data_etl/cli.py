@@ -7,7 +7,7 @@ from pathlib import Path
 
 import msgspec
 
-from src.cli_utils import add_struct_to_parser, merge_cli_overrides
+from src.common.cli_utils import add_struct_to_parser, merge_cli_overrides
 from src.data_etl.config import DataETLConfig
 
 

@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(tree:*)",
+      "Bash(wc:*)",
+      "Bash(dbt compile:*)",
+      "Bash(source .venv/bin/activate)",
+      "Bash(python -m mypy:*)"
+    ]
+  }
+}

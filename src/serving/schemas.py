@@ -1,8 +1,10 @@
 """msgspec schemas for the serving module."""
 
+from datetime import UTC, datetime
+
 import msgspec
 
-from src.serving.constants import PRE_CAMPAIGN_FEATURES
+from src.serving.constants import PRE_CAMPAIGN_FEATURES, TARGET_CLASSES
 
 
 class PredictionRequest(msgspec.Struct):
@@ -24,14 +26,35 @@ class PredictionRequest(msgspec.Struct):
 
 
 class PredictionResponse(msgspec.Struct):
-    """Minimal prediction response."""
+    """Prediction response with metadata."""
 
     prediction: int
-    # TODO: consider adding these
-    # interpretation: str
-    # model_version: str
-    # timestamp: datetime = msgspec.field(default_factory=datetime.utcnow)
-    # input_sample: dict[str, float]
+    interpretation: str
+    model_version: str | None = None
+    timestamp: str = msgspec.field(default_factory=lambda: datetime.now(UTC).isoformat())
+
+    @classmethod
+    def from_prediction(
+        cls,
+        *,
+        prediction: int,
+        model_version: str | None = None,
+    ) -> "PredictionResponse":
+        """Create response from prediction value.
+
+        Args:
+            prediction: Predicted class (0, 1, or 2)
+            model_version: Optional model version string
+
+        Returns:
+            PredictionResponse with interpretation
+        """
+        interpretation = TARGET_CLASSES.get(prediction, f"unknown_class_{prediction}")
+        return cls(
+            prediction=prediction,
+            interpretation=interpretation,
+            model_version=model_version,
+        )
 
 
 class BatchPredictionRequest(msgspec.Struct):

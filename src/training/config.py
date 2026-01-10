@@ -6,21 +6,24 @@ import msgspec
 class CatBoostConfig(msgspec.Struct):
     """CatBoost hyperparameters.
 
-    Default values derived from model_tuning.ipynb hyperparameter optimization.
+    Mandatory fields are core hyperparameters that must be tuned per dataset.
+    Operational fields have sensible defaults.
     """
 
-    iterations: int = 500
-    learning_rate: float = 0.03
-    depth: int = 6
-    l2_leaf_reg: float = 3.0
-    loss_function: str = "MultiClass"
-    eval_metric: str = "Accuracy"
-    early_stopping_rounds: int = 50
-    random_seed: int = 42
+    # Mandatory - core hyperparameters
+    iterations: int
+    learning_rate: float
+    depth: int
+    l2_leaf_reg: float
+    loss_function: str
+    eval_metric: str
+    early_stopping_rounds: int
+    random_seed: int
+    langevin: bool
+    # Operational - sensible defaults
     verbose: bool = False
     task_type: str = "CPU"
     thread_count: int = -1
-    langevin: bool = True
     allow_writing_files: bool = False
 
     def to_dict(self) -> dict:
@@ -42,14 +45,15 @@ class CatBoostConfig(msgspec.Struct):
 
 
 class TrainingConfig(msgspec.Struct):
-    """Configuration for training pipeline."""
+    """Configuration for training pipeline.
 
-    test_size: float = 0.20
-    random_state: int = 38
-    categorical_features: list[str] = msgspec.field(
-        default_factory=lambda: ["c_5", "c_6", "c_7", "c_8", "c_24"]
-    )
-    drop_columns: list[str] = msgspec.field(default_factory=lambda: ["ID", "LOAD_TIMESTAMP"])
-    k_folds_cv: int = 5
-    min_accuracy: float = 0.55
-    min_profit_lift: float = 5.0
+    All fields are mandatory - must be specified in config.yaml.
+    """
+
+    test_size: float
+    random_state: int
+    categorical_features: list[str]
+    drop_columns: list[str]
+    k_folds_cv: int
+    min_accuracy: float
+    min_profit_lift: float

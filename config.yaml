@@ -16,7 +16,10 @@ training:
   - c_7
   - c_8
   - c_24
-  cv_folds: 5
+  drop_columns:
+  - ID
+  - LOAD_TIMESTAMP
+  k_folds_cv: 5
   min_accuracy: 0.55
   min_profit_lift: 5.0
 
@@ -29,6 +32,7 @@ catboost:
   eval_metric: Accuracy
   early_stopping_rounds: 50
   random_seed: 42
+  langevin: true
   verbose: false
   task_type: CPU
   thread_count: -1
