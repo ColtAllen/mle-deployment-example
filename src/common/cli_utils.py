@@ -19,7 +19,7 @@ def add_struct_to_parser(
     struct_type: type[msgspec.Struct],
     prefix: str = "",
 ) -> None:
-    """Add msgspec.Struct fields to ArgumentParser.
+    """Add msgspec.Struct fields to ArgumentParser for type validation and coercion.
 
     Args:
         parser: ArgumentParser to add arguments to
@@ -59,7 +59,7 @@ def add_struct_to_parser(
 
 
 def parse_args(
-    description: str = "Application",
+    description: str = "Code Challenge",
     struct_types: list[type[msgspec.Struct]] | None = None,
     extra_args: list[tuple[str, dict]] | None = None,
 ) -> argparse.Namespace:
@@ -73,6 +73,7 @@ def parse_args(
     Returns:
         Parsed args namespace
     """
+    # Create CLI arg parser and add initial arg for config.yaml
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument(
         "--config",

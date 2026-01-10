@@ -12,6 +12,8 @@ class DataETLConfig(msgspec.Struct):
     """
 
     source_path: str
+    raw_table_id: str
     n_samples: int
-    gcs_bucket: str | None = None  # Operational - None means local file
+    drift_probability: float
+    gcs_bucket: str
     seed: int | None = None  # Operational - None means random

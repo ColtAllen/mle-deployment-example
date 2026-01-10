@@ -88,4 +88,5 @@ def load_config(path: str = "config.yaml") -> Settings:
         raise FileNotFoundError(f"Config file not found: {path}")
 
     with config_path.open("rb") as f:
-        return msgspec.yaml.decode(f.read(), type=Settings)
+        result: Settings = msgspec.yaml.decode(f.read(), type=Settings)
+        return result

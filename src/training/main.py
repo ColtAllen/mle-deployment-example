@@ -12,8 +12,8 @@ from loguru import logger
 from sklearn.metrics import accuracy_score, confusion_matrix
 
 from src.common.cli_utils import apply_settings_overrides
-from src.common.config import Settings, load_config
-from src.data_etl.bigquery import BigQueryClient
+from src.common.config import load_config
+from src.data_etl import BigQueryClient
 from src.training.cli_train import parse_args
 from src.training.train import (
     calculate_profit_metrics,
@@ -26,22 +26,16 @@ from src.training.train import (
 __all__ = ["main"]
 
 
-def main(*, settings: Settings | None = None, run_name: str | None = None) -> int:
-    """Main entry point for training job.
-
-    Args:
-        settings: Optional Settings instance (loads from config if None)
-        run_name: Name for this training run (auto-generated if None)
+def main() -> int:
+    """Entry point for model training pipeline.
 
     Returns:
         Exit code (0 for success, 1 for failure)
     """
-    if settings is None:
-        args = parse_args()
-        settings = load_config(args.config)
-        settings = apply_settings_overrides(settings, args)
-    if run_name is None:
-        run_name = f"training-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}"
+    args = parse_args()
+    settings = load_config(args.config)
+    settings = apply_settings_overrides(settings, args)
+    run_name = f"training-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}"
 
     logger.info(f"Starting training run: {run_name}")
 

@@ -6,7 +6,8 @@
       "Bash(dbt compile:*)",
       "Bash(source .venv/bin/activate)",
       "Bash(python -m mypy:*)",
-      "Bash(git mv:*)"
+      "Bash(git mv:*)",
+      "Bash(/Users/coltallen/Projects/code-challenge/.venv/bin/pip install:*)"
     ]
   }
 }

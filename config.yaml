@@ -1,5 +1,3 @@
-env: local
-
 gcp:
   project_id: colt-allen-code-challenge
   region: europe-west3
@@ -48,5 +46,8 @@ vertex_ai:
 
 data_etl:
   source_path: data/raw/customerGroups.csv
+  raw_table_id: bq_raw
   n_samples: 1000
+  drift_probability: 0.3
+  gcs_bucket: code-challenge-data
   seed:

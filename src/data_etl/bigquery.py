@@ -1,19 +1,13 @@
-"""BigQuery client and data generation utilities."""
+"""BigQuery client for table operations."""
 
-import io
 from datetime import UTC, datetime
 
-import numpy as np
 import pandas as pd
-from google.cloud import bigquery, storage
+import pandas_gbq
+from google.cloud import bigquery
 from loguru import logger
 
-__all__ = [
-    "BigQueryClient",
-    "generate_data",
-    "load_from_bigquery",
-    "write_to_bigquery",
-]
+__all__ = ["BigQueryClient"]
 
 
 class BigQueryClient:
@@ -54,7 +48,7 @@ class BigQueryClient:
         """BigQuery dataset ID."""
         return self._dataset_id
 
-    def _get_row_count(self, *, table_id: str) -> int:
+    def get_row_count(self, *, table_id: str) -> int:
         """Get current row count for a table.
 
         Args:
@@ -102,7 +96,7 @@ class BigQueryClient:
         *,
         df: pd.DataFrame,
         table_id: str,
-        if_exists: str,
+        if_exists: str = "append",
     ) -> None:
         """Write DataFrame to BigQuery table.
 
@@ -113,140 +107,18 @@ class BigQueryClient:
         Args:
             df: DataFrame to write
             table_id: Target table name
-
-        Raises:
-            ValueError: If if_exists is not valid
-            RuntimeError: If insert fails
+            if_exists: Behavior when table exists ('fail', 'replace', 'append')
         """
-        valid_options = {"fail", "replace", "append"}
-        if if_exists not in valid_options:
-            raise ValueError(f"if_exists must be one of {valid_options}")
+        current_count = self.get_row_count(table_id=table_id)
 
-        # Get current row count for ID offset
-        current_count = self._get_row_count(table_id=table_id)
-
-        # Add metadata columns
         df_copy = df.copy()
         df_copy["ID"] = range(current_count + 1, current_count + 1 + len(df))
-        df_copy["LOAD_TIMESTAMP"] = datetime.now(UTC).isoformat()
+        df_copy["LOAD_TIMESTAMP"] = datetime.now(UTC)
 
-        # Convert timestamps for JSON serialization
-        for col in df_copy.select_dtypes(include=["datetime64"]).columns:
-            df_copy[col] = df_copy[col].astype(str)
-
-        full_table_id = f"{self._project_id}.{self._dataset_id}.{table_id}"
-        rows: list[dict[str, object]] = df_copy.to_dict(orient="records")  # type: ignore[assignment]
-
-        try:
-            errors = self._client.insert_rows_json(full_table_id, rows)
-            if errors:
-                raise RuntimeError(f"BigQuery insert errors: {errors}")
-            logger.info(f"Inserted {len(rows)} rows to {full_table_id}")
-        except Exception as e:
-            logger.error(f"Failed to write to BigQuery: {e}")
-            raise
-
-
-def generate_data(
-    *,
-    source_path: str,
-    n_samples: int,
-    categorical_features: list[str],
-    gcs_bucket: str | None = None,
-    seed: int | None = None,
-    drift_probability: float = 0.3,
-) -> pd.DataFrame:
-    """Generate synthetic data by bootstrap sampling.
-
-    Each column is sampled independently with replacement, preserving
-    marginal distributions while creating new feature combinations.
-
-    Args:
-        source_path: Local path or GCS blob path to source CSV
-        n_samples: Number of rows to generate
-        categorical_features: List of categorical column names (for drift)
-        gcs_bucket: GCS bucket name if source_path is a GCS blob path
-        seed: Random seed (None for random)
-        drift_probability: Chance of applying drift (default 0.3)
-
-    Returns:
-        DataFrame with sampled data
-    """
-    # Load original dataset from GCS
-    original = _load_from_gcs(bucket=gcs_bucket, blob_path=source_path)
-
-    # Set random seed
-    rng = np.random.default_rng(seed)
-
-    # Based on drift probability, generate invalid and drifting data, or just randomly sample orginal data.
-    if rng.random() < drift_probability:
-        return _drift_data(
-            df=original,
-            rng=rng,
-            categorical_features=categorical_features,
+        pandas_gbq.to_gbq(
+            df_copy,
+            f"{self._dataset_id}.{table_id}",
+            project_id=self._project_id,
+            if_exists=if_exists,
         )
-    else:
-        return original.sample(n=n_samples, random_state=seed)
-
-
-def _load_from_gcs(*, bucket: str, blob_path: str) -> pd.DataFrame:
-    """Load CSV from GCS bucket.
-
-    Args:
-        bucket: GCS bucket name
-        blob_path: Path to blob within bucket
-
-    Returns:
-        DataFrame with CSV contents
-    """
-    client = storage.Client()
-    bucket_obj = client.bucket(bucket)
-    blob = bucket_obj.blob(blob_path)
-    content = blob.download_as_bytes()
-    return pd.read_csv(io.BytesIO(content))
-
-
-def _drift_data(
-    *,
-    df: pd.DataFrame,
-    rng: np.random.Generator,
-    categorical_features: list[str],
-) -> pd.DataFrame:
-    """Introduce data drift to simulate production distribution shift.
-
-    Args:
-        df: Source DataFrame
-        rng: Random generator
-        categorical_features: Categorical column names (for targeted drift)
-
-    Returns:
-        DataFrame with drift effects applied
-    """
-    df = df.copy()
-    numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
-    categorical_cols = [c for c in categorical_features if c in df.columns]
-
-    effects = rng.choice(
-        ["nulls", "out_of_range", "mean_shift", "variance"],
-        size=rng.integers(1, 4),
-        replace=False,
-    )
-
-    match effects:
-        case "nulls":
-            null_rate = rng.uniform(0.01, 0.05)
-            df = df.mask(rng.random(df.shape) < null_rate)
-        case "out_of_range":
-            for col in rng.choice(numeric_cols, size=min(3, len(numeric_cols)), replace=False):
-                df.loc[rng.random(len(df)) < 0.15, col] *= rng.choice([-10, 10])
-            if categorical_cols:
-                cat_col = rng.choice(categorical_cols)
-                df.loc[rng.random(len(df)) < 0.10, cat_col] = rng.choice([-1, 99])
-        case "mean_shift":
-            for col in rng.choice(numeric_cols, size=min(5, len(numeric_cols)), replace=False):
-                df[col] += df[col].std() * rng.uniform(2, 4) * rng.choice([-1, 1])
-        case "variance":
-            col = rng.choice(numeric_cols)
-            df[col] *= rng.uniform(2, 5)
-
-    return df
+        logger.info(f"Inserted {len(df_copy)} rows to {table_id}")

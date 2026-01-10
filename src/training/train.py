@@ -5,7 +5,7 @@ import pandas as pd
 from catboost import CatBoost, Pool, cv
 from loguru import logger
 
-from src.data_etl.bigquery import BigQueryClient
+from src.data_etl import BigQueryClient
 
 __all__ = [
     "calculate_profit_metrics",
