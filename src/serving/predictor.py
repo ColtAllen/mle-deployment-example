@@ -52,7 +52,7 @@ class VertexAIPredictor:
 
             with tempfile.TemporaryDirectory() as tmpdir:
                 local_path = Path(tmpdir) / "model.cbm"
-                self._download_artifact(model.artifact_uri, local_path)
+                self._download_artifact(model.gca_resource.artifact_uri, local_path)
 
                 self._model = CatBoostClassifier()
                 self._model.load_model(str(local_path))

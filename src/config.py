@@ -26,6 +26,7 @@ class VertexAIConfig(msgspec.Struct):
     """Vertex AI experiment configuration."""
 
     experiment_name: str = "code-challenge-catboost"
+    experiment_description: str = ""
     staging_bucket: str = ""
     model_id: str = ""
 
@@ -34,11 +35,11 @@ class Settings(msgspec.Struct):
     """Application settings loaded from config.yaml."""
 
     env: str = "local"
-    gcp: GCPConfig = msgspec.field(default_factory=GCPConfig)
-    training: TrainingConfig = msgspec.field(default_factory=TrainingConfig)
-    catboost: CatBoostConfig = msgspec.field(default_factory=CatBoostConfig)
-    vertex_ai: VertexAIConfig = msgspec.field(default_factory=VertexAIConfig)
-    data_etl: DataETLConfig = msgspec.field(default_factory=DataETLConfig)
+    gcp: GCPConfig = msgspec.field(default_factory=lambda: GCPConfig())
+    training: TrainingConfig = msgspec.field(default_factory=lambda: TrainingConfig())
+    catboost: CatBoostConfig = msgspec.field(default_factory=lambda: CatBoostConfig())
+    vertex_ai: VertexAIConfig = msgspec.field(default_factory=lambda: VertexAIConfig())
+    data_etl: DataETLConfig = msgspec.field(default_factory=lambda: DataETLConfig())
 
     @property
     def is_local(self) -> bool:
@@ -70,7 +71,7 @@ def load_config(path: str = "config.yaml") -> Settings:
         return Settings()
 
     with config_path.open("rb") as f:
-        return msgspec.yaml.decode(f.read(), type=Settings)  # type: ignore[no-any-return]
+        return msgspec.yaml.decode(f.read(), type=Settings)
 
 
 def get_config() -> Settings:

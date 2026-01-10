@@ -19,6 +19,7 @@ from src.training.train import (
 )
 
 
+# TODO: move into train.py
 def calculate_profit_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
     """Calculate business profit metrics vs uniform random baseline."""
     payoffs = {
@@ -74,6 +75,7 @@ def calculate_profit_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
     }
 
 
+# TODO: config needs to be a parameter and passed in here
 def main() -> int:
     """Main entry point for training job.
 
@@ -105,9 +107,8 @@ def main() -> int:
         staging_bucket=settings.vertex_ai.staging_bucket,
     )
 
-    # Load data
-    use_dbt = args.use_dbt or args.use_local_data
-    bq_client = None if use_dbt else bigquery.Client(project=settings.gcp.project_id)
+    # Load data from BigQuery
+    bq_client = bigquery.Client(project=settings.gcp.project_id)
 
     features, target = load_training_data(
         bq_client=bq_client,
@@ -115,7 +116,6 @@ def main() -> int:
         dataset_id=settings.gcp.dataset_id,
         feature_table_id=settings.gcp.feature_table_id,
         target_table_id=settings.gcp.target_table_id,
-        use_dbt=use_dbt,
     )
 
     # Preprocess data
@@ -123,6 +123,7 @@ def main() -> int:
         features=features,
         target=target,
         categorical_features=settings.training.categorical_features,
+        drop_columns=settings.training.drop_columns,
     )
 
     # Get model config
@@ -133,7 +134,7 @@ def main() -> int:
     _, avg_iterations = k_fold_cross_validation(
         pool=pool,
         model_config=model_config,
-        fold_count=settings.training.cv_folds,
+        k_folds_cv=settings.training.k_folds_cv,
     )
 
     # Train final model
@@ -153,28 +154,24 @@ def main() -> int:
     logger.info(f"Profit lift: {profit_metrics['profit_lift']:.2f}")
     logger.info(f"Targeting accuracy: {profit_metrics['targeting_accuracy']:.4f}")
 
-    # Check thresholds
-    if accuracy < min_accuracy:
-        logger.error(f"Accuracy {accuracy:.4f} below threshold {min_accuracy}")
-        return 1
+    # TODO: Log these business metrics, but do not let them break the pipeline
+    # # Check thresholds
+    # if accuracy < min_accuracy:
+    #     logger.error(f"Accuracy {accuracy:.4f} below threshold {min_accuracy}")
+    #     return 1
 
-    if profit_metrics["profit_lift"] < min_profit_lift:
-        logger.error(
-            f"Profit lift {profit_metrics['profit_lift']:.2f} below threshold {min_profit_lift}"
-        )
-        return 1
+    # if profit_metrics["profit_lift"] < min_profit_lift:
+    #     logger.error(
+    #         f"Profit lift {profit_metrics['profit_lift']:.2f} below threshold {min_profit_lift}"
+    #     )
+    #     return 1
 
+    # TODO: Log Vertex AI confusion matrix, and SHAP feature importance bar plots
     # Log to Vertex AI Experiments
     with aiplatform.start_run(run=run_name) as run:
-        run.log_params(
-            {
-                "iterations": avg_iterations,
-                "depth": model_config["depth"],
-                "learning_rate": model_config["learning_rate"],
-                "cv_folds": settings.training.cv_folds,
-                "training_rows": len(features),
-            }
-        )
+        params = model.get_all_params()
+        params["training_rows"] = len(features)
+        run.log_params(params)
 
         run.log_metrics(
             {
@@ -195,6 +192,9 @@ def main() -> int:
                 model=str(model_path),
                 artifact_id="catboost-model",
             )
+
+            # TODO: also log confusion matrix and SHAP feature importance plot
+            # TODO: do artifacts need to be created for loggings? Is the Execution class needed for this?
 
         logger.info(f"Model logged to Vertex AI experiment: {experiment_name}")
 

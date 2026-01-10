@@ -12,7 +12,7 @@ resource "google_cloud_scheduler_job" "training" {
 
   http_target {
     http_method = "POST"
-    uri         = "https://${var.region}-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/${var.project_id}/jobs/${google_cloud_run_v2_job.training.name}:run"
+    uri         = "https://${var.region}-run.googleapis.com/v2/projects/${var.project_id}/locations/${var.region}/jobs/${google_cloud_run_v2_job.training.name}:run"
 
     oauth_token {
       service_account_email = google_service_account.training.email
@@ -38,7 +38,7 @@ resource "google_cloud_scheduler_job" "data_sim" {
 
   http_target {
     http_method = "POST"
-    uri         = "https://${var.region}-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/${var.project_id}/jobs/${google_cloud_run_v2_job.data_sim.name}:run"
+    uri         = "https://${var.region}-run.googleapis.com/v2/projects/${var.project_id}/locations/${var.region}/jobs/${google_cloud_run_v2_job.data_sim.name}:run"
 
     oauth_token {
       service_account_email = google_service_account.training.email

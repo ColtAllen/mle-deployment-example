@@ -9,8 +9,8 @@ api_min_instances = 0
 api_max_instances = 2
 
 # Schedule jobs less frequently in dev
-training_schedule = "0 2 * * 0"  # Weekly on Sunday
-data_sim_schedule = "0 0 * * *"  # Daily
+training_schedule = "0 2 * * 0" # Weekly on Sunday
+data_sim_schedule = "0 0 * * *" # Daily
 
 # No API key in dev (easier testing)
 api_key = ""

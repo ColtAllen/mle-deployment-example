@@ -30,9 +30,9 @@ jobs:
       contents: read
       id-token: write
     outputs:
-      api_image: ${{ steps.build-api.outputs.image }}
-      ml_image: ${{ steps.build-ml.outputs.image }}
-      data_image: ${{ steps.build-data.outputs.image }}
+      api_image: ${{ steps.images.outputs.api }}
+      ml_image: ${{ steps.images.outputs.ml }}
+      data_image: ${{ steps.images.outputs.data }}
     steps:
       - uses: actions/checkout@v4
 
@@ -91,11 +91,12 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Output image tags
+      - name: Set image outputs
+        id: images
         run: |
-          echo "api_image=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/api:${{ github.sha }}" >> $GITHUB_OUTPUT
-          echo "ml_image=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/ml:${{ github.sha }}" >> $GITHUB_OUTPUT
-          echo "data_image=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/data:${{ github.sha }}" >> $GITHUB_OUTPUT
+          echo "api=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/api:${{ github.sha }}" >> $GITHUB_OUTPUT
+          echo "ml=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/ml:${{ github.sha }}" >> $GITHUB_OUTPUT
+          echo "data=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/data:${{ github.sha }}" >> $GITHUB_OUTPUT
 
   deploy-api:
     name: Deploy API
@@ -114,30 +115,17 @@ jobs:
           service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
 
       - name: Deploy to Cloud Run
+        id: deploy
         uses: google-github-actions/deploy-cloudrun@v2
         with:
           service: customer-profitability-api
           region: ${{ env.REGION }}
           image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/api:${{ github.sha }}
-          flags: --no-traffic
 
       - name: Run smoke tests
         run: |
-          # Get the revision URL
-          REVISION_URL=$(gcloud run revisions list \
-            --service=customer-profitability-api \
-            --region=${{ env.REGION }} \
-            --format='value(status.url)' \
-            --limit=1)
-
-          # Health check
-          curl -f "$REVISION_URL/health" || exit 1
-
-      - name: Shift traffic to new revision
-        run: |
-          gcloud run services update-traffic customer-profitability-api \
-            --region=${{ env.REGION }} \
-            --to-latest
+          # Health check against deployed service
+          curl -f "${{ steps.deploy.outputs.url }}/health" || exit 1
 
   update-jobs:
     name: Update Cloud Run Jobs

@@ -6,6 +6,7 @@ from google.cloud import bigquery
 from loguru import logger
 
 
+# TODO: import GCS, to use the path from config.
 def generate_data(
     source_path: str = "data/raw/customerGroups.csv",
     n_samples: int = 1000,
@@ -27,16 +28,12 @@ def generate_data(
     rng = np.random.default_rng(seed)
     original = pd.read_csv(source_path)
 
-    data = {
-        col: rng.choice(original[col].to_numpy(), size=n_samples, replace=True)
-        for col in original.columns
-    }
-    df = pd.DataFrame(data)
-
     if rng.binomial(1, 0.3):
-        df = _drift_data(df, rng)
+        new_data = _drift_data(original, rng)
+    else:
+        new_data = original.sample(n=n_samples, random_state=seed)
 
-    return df
+    return new_data
 
 
 def _drift_data(df: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
@@ -74,28 +71,6 @@ def _drift_data(df: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
     return df
 
 
-def load_from_csv(
-    features_path: str,
-    targets_path: str,
-    target_column: str = "target",
-) -> tuple[pd.DataFrame, pd.Series]:
-    """Load features and targets from CSV files.
-
-    Args:
-        features_path: Path to features CSV
-        targets_path: Path to targets CSV
-        target_column: Name of target column
-
-    Returns:
-        Tuple of (features DataFrame, target Series)
-    """
-    features = pd.read_csv(features_path)
-    targets = pd.read_csv(targets_path)[target_column].copy()
-
-    logger.info(f"Loaded {len(features)} rows from CSV")
-    return features, targets
-
-
 def load_from_bigquery(
     project_id: str,
     dataset_id: str,
@@ -129,6 +104,9 @@ def load_from_bigquery(
         raise
 
 
+# TODO: Check table_id row count. If none or 0, insert original dataset
+# TODO: ID column and LOAD_TIMESTAMP columns must be added. Former is incremented from current row count.
+# TODO: Wrap all these functions into a class instead?
 def write_to_bigquery(
     df: pd.DataFrame,
     project_id: str,
@@ -165,7 +143,7 @@ def write_to_bigquery(
     for col in df_copy.select_dtypes(include=["datetime64"]).columns:
         df_copy[col] = df_copy[col].astype(str)
 
-    rows_to_insert = df_copy.to_dict(orient="records")
+    rows_to_insert: list[dict[str, object]] = df_copy.to_dict(orient="records")  # type: ignore[assignment]
 
     try:
         errors = client.insert_rows_json(full_table_id, rows_to_insert)

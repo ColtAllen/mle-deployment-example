@@ -8,146 +8,133 @@ substitutions:
 
 steps:
   # Run tests
-  - name: 'python:3.11-slim'
-    id: test
-    entrypoint: bash
-    args:
-      - -c
-      - |
-        pip install -e ".[dev]" && \
-        pytest tests/unit -v --cov=src
+- name: python:3.13-slim
+  id: test
+  entrypoint: bash
+  args:
+  - -c
+  - |
+    pip install -e ".[dev]" && \
+    pytest tests/unit -v --cov=src
 
   # Build API image
-  - name: 'gcr.io/cloud-builders/docker'
-    id: build-api
-    args:
-      - 'build'
-      - '-t'
-      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api:${SHORT_SHA}'
-      - '-t'
-      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api:latest'
-      - '-f'
-      - 'dockerfiles/api.Dockerfile'
-      - '.'
+- name: gcr.io/cloud-builders/docker
+  id: build-api
+  waitFor: [test]
+  args:
+  - build
+  - -t
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api:${SHORT_SHA}
+  - -t
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api:latest
+  - -f
+  - dockerfiles/api.Dockerfile
+  - .
 
   # Build ML image
-  - name: 'gcr.io/cloud-builders/docker'
-    id: build-ml
-    args:
-      - 'build'
-      - '-t'
-      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml:${SHORT_SHA}'
-      - '-t'
-      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml:latest'
-      - '-f'
-      - 'dockerfiles/ml.Dockerfile'
-      - '.'
+- name: gcr.io/cloud-builders/docker
+  id: build-ml
+  waitFor: [test]
+  args:
+  - build
+  - -t
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml:${SHORT_SHA}
+  - -t
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml:latest
+  - -f
+  - dockerfiles/ml.Dockerfile
+  - .
 
   # Build Data image
-  - name: 'gcr.io/cloud-builders/docker'
-    id: build-data
-    args:
-      - 'build'
-      - '-t'
-      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data:${SHORT_SHA}'
-      - '-t'
-      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data:latest'
-      - '-f'
-      - 'dockerfiles/data.Dockerfile'
-      - '.'
+- name: gcr.io/cloud-builders/docker
+  id: build-data
+  waitFor: [test]
+  args:
+  - build
+  - -t
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data:${SHORT_SHA}
+  - -t
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data:latest
+  - -f
+  - dockerfiles/data.Dockerfile
+  - .
 
   # Push images
-  - name: 'gcr.io/cloud-builders/docker'
-    id: push-api
-    args: ['push', '--all-tags', '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api']
-    waitFor: ['build-api']
+- name: gcr.io/cloud-builders/docker
+  id: push-api
+  args: [push, --all-tags, '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api']
+  waitFor: [build-api]
 
-  - name: 'gcr.io/cloud-builders/docker'
-    id: push-ml
-    args: ['push', '--all-tags', '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml']
-    waitFor: ['build-ml']
+- name: gcr.io/cloud-builders/docker
+  id: push-ml
+  args: [push, --all-tags, '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml']
+  waitFor: [build-ml]
 
-  - name: 'gcr.io/cloud-builders/docker'
-    id: push-data
-    args: ['push', '--all-tags', '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data']
-    waitFor: ['build-data']
+- name: gcr.io/cloud-builders/docker
+  id: push-data
+  args: [push, --all-tags, '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data']
+  waitFor: [build-data]
 
-  # Deploy API with no traffic
-  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
-    id: deploy-api
-    entrypoint: gcloud
-    args:
-      - 'run'
-      - 'deploy'
-      - 'customer-profitability-api'
-      - '--image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api:${SHORT_SHA}'
-      - '--region=${_REGION}'
-      - '--no-traffic'
-    waitFor: ['push-api']
+  # Deploy API
+- name: gcr.io/google.com/cloudsdktool/cloud-sdk
+  id: deploy-api
+  entrypoint: gcloud
+  args:
+  - run
+  - deploy
+  - customer-profitability-api
+  - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api:${SHORT_SHA}
+  - --region=${_REGION}
+  waitFor: [push-api]
 
   # Run smoke test
-  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
-    id: smoke-test
-    entrypoint: bash
-    args:
-      - -c
-      - |
-        REVISION_URL=$(gcloud run revisions list \
-          --service=customer-profitability-api \
-          --region=${_REGION} \
-          --format='value(status.url)' \
-          --limit=1)
-        curl -f "$REVISION_URL/health" || exit 1
-    waitFor: ['deploy-api']
-
-  # Shift traffic
-  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
-    id: shift-traffic
-    entrypoint: gcloud
-    args:
-      - 'run'
-      - 'services'
-      - 'update-traffic'
-      - 'customer-profitability-api'
-      - '--region=${_REGION}'
-      - '--to-latest'
-    waitFor: ['smoke-test']
+- name: gcr.io/google.com/cloudsdktool/cloud-sdk
+  id: smoke-test
+  entrypoint: bash
+  args:
+  - -c
+  - |
+    SERVICE_URL=$(gcloud run services describe customer-profitability-api \
+      --region=${_REGION} \
+      --format='value(status.url)')
+    curl -f "$SERVICE_URL/health" || exit 1
+  waitFor: [deploy-api]
 
   # Update Cloud Run Jobs
-  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
-    id: update-training-job
-    entrypoint: gcloud
-    args:
-      - 'run'
-      - 'jobs'
-      - 'update'
-      - 'customer-profitability-training'
-      - '--region=${_REGION}'
-      - '--image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml:${SHORT_SHA}'
-    waitFor: ['push-ml']
+- name: gcr.io/google.com/cloudsdktool/cloud-sdk
+  id: update-training-job
+  entrypoint: gcloud
+  args:
+  - run
+  - jobs
+  - update
+  - customer-profitability-training
+  - --region=${_REGION}
+  - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml:${SHORT_SHA}
+  waitFor: [push-ml]
 
-  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
-    id: update-data-job
-    entrypoint: gcloud
-    args:
-      - 'run'
-      - 'jobs'
-      - 'update'
-      - 'customer-profitability-data-sim'
-      - '--region=${_REGION}'
-      - '--image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data:${SHORT_SHA}'
-    waitFor: ['push-data']
+- name: gcr.io/google.com/cloudsdktool/cloud-sdk
+  id: update-data-job
+  entrypoint: gcloud
+  args:
+  - run
+  - jobs
+  - update
+  - customer-profitability-data-sim
+  - --region=${_REGION}
+  - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data:${SHORT_SHA}
+  waitFor: [push-data]
 
 images:
-  - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api:${SHORT_SHA}'
-  - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api:latest'
-  - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml:${SHORT_SHA}'
-  - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml:latest'
-  - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data:${SHORT_SHA}'
-  - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data:latest'
+- ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api:${SHORT_SHA}
+- ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api:latest
+- ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml:${SHORT_SHA}
+- ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml:latest
+- ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data:${SHORT_SHA}
+- ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data:latest
 
 options:
   logging: CLOUD_LOGGING_ONLY
-  machineType: 'E2_HIGHCPU_8'
+  machineType: E2_HIGHCPU_8
 
-timeout: '1800s'
+timeout: 1800s

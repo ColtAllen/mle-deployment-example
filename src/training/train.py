@@ -1,7 +1,5 @@
 """Training functions for CatBoost model."""
 
-import tempfile
-
 import numpy as np
 import pandas as pd
 from catboost import CatBoost, Pool, cv
@@ -16,7 +14,6 @@ def load_training_data(
     feature_table_id: str,
     target_table_id: str,
     target_column: str = "target",
-    use_dbt: bool = False,
 ) -> tuple[pd.DataFrame, pd.Series]:
     """Load preprocessed features and target data from BigQuery or local files.
 
@@ -27,21 +24,10 @@ def load_training_data(
         feature_table_id: Feature table ID
         target_table_id: Target table ID
         target_column: Name of target column
-        use_dbt: If True, load from local CSV files instead of BigQuery
 
     Returns:
         Tuple of (features DataFrame, target Series)
     """
-    if use_dbt:
-        features = pd.read_csv(f"data/processed/{feature_table_id}.csv")
-        target = pd.read_csv(f"data/processed/{target_table_id}.csv")[target_column].copy()
-
-        logger.info(f"Loaded {len(features)} feature rows, {len(target)} target rows from CSV")
-        if len(features) != len(target):
-            logger.warning(f"Row count mismatch: features={len(features)}, target={len(target)}")
-
-        return features, target
-
     try:
         dataset_ref = bigquery.DatasetReference(project_id, dataset_id)
         feature_table_ref = bigquery.TableReference(dataset_ref, feature_table_id)
@@ -50,6 +36,8 @@ def load_training_data(
         features = bq_client.list_rows(feature_table_ref).to_dataframe()
         target = bq_client.list_rows(target_table_ref).to_dataframe()[target_column].copy()
 
+        # TODO: modify to sort values by ID, merge and ensure row counts match
+        validate = features.merge(target, on="ID")
         logger.info(f"Loaded {len(features)} feature rows, {len(target)} target rows from BigQuery")
         return features, target
 
@@ -61,8 +49,8 @@ def load_training_data(
 def preprocess_training_data(
     features: pd.DataFrame,
     target: pd.Series,
-    categorical_features: list[str] | None = None,
-    drop_columns: list[str] | None = None,
+    categorical_features: list[str] | None,
+    drop_columns: list[str] | None,
 ) -> Pool:
     """Preprocess training data into CatBoost Pool.
 
@@ -75,22 +63,17 @@ def preprocess_training_data(
     Returns:
         CatBoost Pool object
     """
-    if categorical_features is None:
-        categorical_features = ["c_5", "c_6", "c_7", "c_8", "c_24"]
+    features = features.drop(columns=drop_columns, errors="ignore").copy()
 
-    features = features.copy()
-
-    if drop_columns:
-        features = features.drop(columns=drop_columns, errors="ignore")
-
-    # Convert integer columns to float (except categoricals)
-    int_cols = features.select_dtypes(include="int").columns
-    convert_to_float = [col for col in int_cols if col not in categorical_features]
-    if convert_to_float:
-        features[convert_to_float] = features[convert_to_float].astype("float64")
+    # TODO: This should already be handled by dbt
+    # # Convert integer columns to float (except categoricals)
+    # int_cols = features.select_dtypes(include="int").columns
+    # convert_to_float = [col for col in int_cols if col not in categorical_features]
+    # if convert_to_float:
+    #     features[convert_to_float] = features[convert_to_float].astype("float64")
 
     # Filter categorical features to only those present in data
-    cat_features = [c for c in categorical_features if c in features.columns]
+    cat_features = [c for c in (categorical_features or []) if c in features.columns]
 
     return Pool(features, target, cat_features=cat_features)
 
@@ -98,34 +81,34 @@ def preprocess_training_data(
 def k_fold_cross_validation(
     pool: Pool,
     model_config: dict,
-    fold_count: int = 5,
+    k_folds_cv: int = 5,
 ) -> tuple[pd.DataFrame, int]:
     """Perform k-fold cross-validation and return averaged optimal iteration count.
 
     Args:
         pool: CatBoost Pool with training data
         model_config: Model hyperparameters
-        fold_count: Number of CV folds
+        k_folds_cv: Number of CV folds
 
     Returns:
         Tuple of (CV scores DataFrame, averaged optimal iteration count)
     """
     config = model_config.copy()
-    config.setdefault("allow_writing_files", False)
-    config.setdefault("train_dir", tempfile.mkdtemp())
+    # TODO: remove (or edit unit test so this stops happening)
+    # config.setdefault("allow_writing_files", False)
+    # config.setdefault("train_dir", tempfile.mkdtemp())
 
+    # TODO: can logging level be reported in console? retain if so
     scores, models = cv(
-        pool,
-        config,
-        fold_count=fold_count,
-        plot=False,
-        return_models=True,
+        pool=pool,
+        params=config,
+        fold_count=k_folds_cv,
         logging_level="Silent",
     )
 
-    # Average iteration count across folds to prevent overfitting
+    # Take median iteration count across folds to prevent overfitting
     n_trees_per_fold = [model.tree_count_ for model in models]
-    avg_iterations = int(np.floor(np.mean(n_trees_per_fold)))
+    avg_iterations = int(np.floor(np.median(n_trees_per_fold)))
 
     logger.info(f"CV iterations per fold: {n_trees_per_fold}")
     logger.info(f"Averaged optimal iterations: {avg_iterations}")
@@ -136,22 +119,24 @@ def k_fold_cross_validation(
 def fit_model(
     pool: Pool,
     model_config: dict,
-    iterations: int | None = None,
+    iterations: int,
 ) -> CatBoost:
     """Fit model to training data.
 
     Args:
         pool: CatBoost Pool with training data
         model_config: Model hyperparameters
-        iterations: Override iteration count (from CV averaging)
+        iterations: Override iteration count (from K-fold median)
 
     Returns:
         Trained CatBoost model
     """
     config = model_config.copy()
-    config.setdefault("allow_writing_files", False)
-    if iterations is not None:
-        config["iterations"] = iterations
+    # TODO: remove this (or edit test)
+    # config.setdefault("allow_writing_files", False)
+
+    # this model is being fit to the full dataset; iterations needed to prevent overfitting
+    config["iterations"] = iterations
 
     model = CatBoost(config)
     model.fit(pool)

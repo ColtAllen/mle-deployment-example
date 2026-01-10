@@ -20,6 +20,7 @@ class CatBoostConfig(msgspec.Struct):
     verbose: bool = False
     task_type: str = "CPU"
     thread_count: int = -1
+    langevin: bool = True
     allow_writing_files: bool = False
 
     def to_dict(self) -> dict:
@@ -48,6 +49,7 @@ class TrainingConfig(msgspec.Struct):
     categorical_features: list[str] = msgspec.field(
         default_factory=lambda: ["c_5", "c_6", "c_7", "c_8", "c_24"]
     )
-    cv_folds: int = 5
+    drop_columns: list[str] = msgspec.field(default_factory=lambda: ["ID", "LOAD_TIMESTAMP"])
+    k_folds_cv: int = 5
     min_accuracy: float = 0.55
     min_profit_lift: float = 5.0

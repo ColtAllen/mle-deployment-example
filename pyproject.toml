@@ -10,7 +10,6 @@ dependencies = [
     "scikit-learn>=1.4",
     "pandas>=2.2",
     "numpy>=1.26",
-    "mlflow>=2.10",
 
     # API & Serving
     "litestar>=2.5",
@@ -28,19 +27,49 @@ dependencies = [
     "dbt-core>=1.11",
     "dbt-bigquery>=1.11",
 
-    # Monitoring
-    "evidently>=0.4",
-
     # Logging
     "loguru>=0.7",
     "rich>=13.7",
 
     # Configuration
-    "python-dotenv>=1.0",
     "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
+api = [
+    "litestar>=2.5",
+    "msgspec>=0.18",
+    "uvicorn[standard]>=0.27",
+    "google-cloud-aiplatform>=1.40",
+    "google-cloud-storage>=2.14",
+    "loguru>=0.7",
+    "pyyaml>=6.0",
+]
+data = [
+    "dbt-core>=1.11",
+    "dbt-bigquery>=1.11",
+    "google-cloud-bigquery>=3.17",
+    "db-dtypes>=1.2",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "loguru>=0.7",
+    "pyyaml>=6.0",
+]
+ml = [
+    "catboost>=1.2",
+    "scikit-learn>=1.4",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "mlflow>=2.10",
+    "evidently>=0.4",
+    "google-cloud-aiplatform>=1.40",
+    "google-cloud-bigquery>=3.17",
+    "google-cloud-storage>=2.14",
+    "db-dtypes>=1.2",
+    "loguru>=0.7",
+    "pyyaml>=6.0",
+    "msgspec>=0.18",
+]
 dev = [
     # Local experiment tracking
     "skimpy>=0.0.14",
@@ -62,6 +91,9 @@ dev = [
     # Type stubs
     "pandas-stubs",
     "types-requests",
+
+    # Configuration
+    "python-dotenv>=1.0",
 ]
 
 [build-system]

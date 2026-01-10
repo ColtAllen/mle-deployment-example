@@ -31,6 +31,7 @@ resource "google_project_service" "services" {
     "storage.googleapis.com",
     "secretmanager.googleapis.com",
     "artifactregistry.googleapis.com",
+    "aiplatform.googleapis.com",
   ])
 
   service            = each.value

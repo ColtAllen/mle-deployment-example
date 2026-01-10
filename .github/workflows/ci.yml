@@ -10,7 +10,7 @@ on:
     branches: [main, develop]
 
 env:
-  PYTHON_VERSION: "3.11"
+  PYTHON_VERSION: "3.13"
 
 jobs:
   lint:
@@ -55,7 +55,7 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Run MyPy
-        run: mypy src/
+        run: mypy --config-file=mypy.ini src/
 
   test:
     name: Test

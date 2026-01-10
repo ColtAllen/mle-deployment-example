@@ -215,3 +215,7 @@ dbt/logs/
 
 # logs
 logs/
+
+# Terraform
+terraform/.terraform/
+terraform/.terraform.lock.hcl

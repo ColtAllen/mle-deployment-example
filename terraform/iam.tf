@@ -2,7 +2,7 @@
 
 # Service Account for API
 resource "google_service_account" "api" {
-  account_id   = "${local.project_name}-api"
+  account_id   = "cust-profit-api"
   display_name = "Customer Profitability API Service Account"
   description  = "Service account for the prediction API"
 
@@ -11,7 +11,7 @@ resource "google_service_account" "api" {
 
 # Service Account for Training Jobs
 resource "google_service_account" "training" {
-  account_id   = "${local.project_name}-training"
+  account_id   = "cust-profit-training"
   display_name = "Customer Profitability Training Service Account"
   description  = "Service account for training and data jobs"
 
@@ -74,4 +74,11 @@ resource "google_bigquery_dataset_iam_member" "training_raw_writer" {
   dataset_id = google_bigquery_dataset.raw.dataset_id
   role       = "roles/bigquery.dataEditor"
   member     = "serviceAccount:${google_service_account.training.email}"
+}
+
+# Vertex AI IAM for Training
+resource "google_project_iam_member" "training_vertex_user" {
+  project = var.project_id
+  role    = "roles/aiplatform.user"
+  member  = "serviceAccount:${google_service_account.training.email}"
 }

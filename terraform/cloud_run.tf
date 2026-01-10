@@ -118,6 +118,8 @@ resource "google_cloud_run_v2_job" "training" {
       containers {
         image = var.training_image != "" ? var.training_image : "gcr.io/cloudrun/placeholder"
 
+        args = ["--config", "/app/config.yaml"]
+
         env {
           name  = "GCP_PROJECT"
           value = var.project_id
