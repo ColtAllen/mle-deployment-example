@@ -46,7 +46,7 @@ def generate_data(
 
 
 def load_from_gcs(*, bucket: str, blob_path: str) -> pd.DataFrame:
-    """Load CSV from GCS bucket.
+    """Load Parquet files from GCS bucket.
 
     Args:
         bucket: GCS bucket name
@@ -59,7 +59,7 @@ def load_from_gcs(*, bucket: str, blob_path: str) -> pd.DataFrame:
     bucket_obj = client.bucket(bucket)
     blob = bucket_obj.blob(blob_path)
     content = blob.download_as_bytes()
-    return pd.read_csv(io.BytesIO(content))
+    return pd.read_parquet(io.BytesIO(content))
 
 
 def _drift_data(*, df: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:

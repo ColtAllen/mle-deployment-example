@@ -10,12 +10,13 @@ from src.data_etl import BigQueryClient
 __all__ = [
     "calculate_profit_metrics",
     "fit_model",
-    "k_fold_cross_validation",
+    "kfold_cross_validation",
     "load_training_data",
     "preprocess_training_data",
 ]
 
 
+# TODO: Change wrong target to 0?
 def calculate_profit_metrics(
     *,
     y_true: np.ndarray,
@@ -156,7 +157,7 @@ def preprocess_training_data(
     return Pool(features, target, cat_features=cat_features)
 
 
-def k_fold_cross_validation(
+def kfold_cross_validation(
     *,
     pool: Pool,
     model_config: dict,
@@ -174,11 +175,11 @@ def k_fold_cross_validation(
     """
     config = model_config.copy()
 
-    scores, models = cv(
+    _, models = cv(
         pool=pool,
         params=config,
         fold_count=k_folds_cv,
-        logging_level="Silent",
+        return_models=True,  # required to extract tree counts
     )
 
     # Take median iteration count across folds to prevent overfitting

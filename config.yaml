@@ -26,28 +26,24 @@ training:
   min_profit_lift: 5.0
 
 catboost:
-  iterations: 500
-  learning_rate: 0.03
-  depth: 6
-  l2_leaf_reg: 3.0
   loss_function: MultiClass
   eval_metric: Accuracy
-  early_stopping_rounds: 50
-  random_seed: 42
+  early_stopping_rounds: 20
   langevin: true
   verbose: false
+  allow_writing_files: false
   task_type: CPU
   thread_count: -1
 
 vertex_ai:
   experiment_name: code-challenge-catboost
-  staging_bucket: ''
+  staging_bucket: code-challenge-bucket
   model_id: ''
 
 data_etl:
-  source_path: data/raw/customerGroups.csv
+  source_path: raw.parquet
   raw_table_id: bq_raw
   n_samples: 1000
   drift_probability: 0.3
-  gcs_bucket: code-challenge-data
+  gcs_bucket: code-challenge-bucket
   seed:
