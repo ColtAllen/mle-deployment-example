@@ -32,6 +32,7 @@ resource "google_project_service" "services" {
     "secretmanager.googleapis.com",
     "artifactregistry.googleapis.com",
     "aiplatform.googleapis.com",
+    "containeranalysis.googleapis.com", # For on-demand vulnerability scanning
   ])
 
   service            = each.value
