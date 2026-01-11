@@ -219,3 +219,7 @@ logs/
 # Terraform
 terraform/.terraform/
 terraform/.terraform.lock.hcl
+
+# Claude
+.claude/
+CLAUDE.md
