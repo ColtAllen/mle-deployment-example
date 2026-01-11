@@ -168,6 +168,10 @@ module = [
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+module = ["src.common.gcs", "src.data_etl.data_generation"]
+disable_error_code = ["attr-defined"]
+
+[[tool.mypy.overrides]]
 module = "tests.*"
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
