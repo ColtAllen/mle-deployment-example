@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from catboost import CatBoostClassifier
+from catboost import CatBoost
 from loguru import logger
 
 from src.common import GCSClient
@@ -15,7 +15,7 @@ from src.serving.schemas import get_pre_campaign_features
 __all__ = ["load_model_from_gcs", "predict"]
 
 
-def load_model_from_gcs(uri: str) -> CatBoostClassifier:
+def load_model_from_gcs(uri: str) -> CatBoost:
     """Download and load CatBoost model from GCS.
 
     Args:
@@ -32,7 +32,7 @@ def load_model_from_gcs(uri: str) -> CatBoostClassifier:
         local_path = Path(tmpdir) / "model.cbm"
         gcs_client.download_file(blob_path=blob_path, local_path=str(local_path))
 
-        model = CatBoostClassifier()
+        model = CatBoost()
         model.load_model(str(local_path))
 
     logger.info("Model loaded successfully")
@@ -40,36 +40,46 @@ def load_model_from_gcs(uri: str) -> CatBoostClassifier:
 
 
 def predict(
-    model: CatBoostClassifier,
+    model: CatBoost,
     features_list: list[dict[str, float]],
+    prediction_type: str = "Class",
 ) -> list[dict[str, Any]]:
     """Make predictions for a batch of feature dictionaries.
 
     Args:
         model: Loaded CatBoostClassifier
         features_list: List of feature dictionaries
+        prediction_type: CatBoost prediction type (default: "Class")
 
     Returns:
         List of prediction results with prediction and probabilities
 
     Raises:
-        PredictionError: If prediction fails
+        PredictionError: If prediction fails or features are invalid
     """
     try:
-        df = pd.DataFrame(features_list)
-        df = df[get_pre_campaign_features()]
+        expected = set(get_pre_campaign_features())
+        for i, features in enumerate(features_list):
+            missing = expected - set(features.keys())
+            if missing:
+                raise PredictionError(f"Sample {i}: missing features {sorted(missing)}")
 
-        predictions = model.predict(df).flatten().astype(int).tolist()
-        probabilities = model.predict_proba(df).tolist()
+        df = pd.DataFrame(features_list)
+        df = df[list(get_pre_campaign_features())]
+
+        predictions = (
+            model.predict(df, prediction_type=prediction_type).flatten().astype(int).tolist()
+        )
 
         return [
             {
                 "prediction": pred,
-                "probabilities": {str(i): float(p) for i, p in enumerate(proba)},
             }
-            for pred, proba in zip(predictions, probabilities, strict=True)
+            for pred in predictions
         ]
 
+    except PredictionError:
+        raise
     except Exception as e:
         logger.error(f"Prediction failed: {e}")
         raise PredictionError(str(e)) from e

@@ -64,3 +64,7 @@ data_etl:
   gcs_bucket: test-bucket
   seed: 42
   if_exists: replace
+
+serving:
+  prediction_type: Class
+  max_batch_size: 10

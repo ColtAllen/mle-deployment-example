@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
+from typing import cast
 
 import msgspec
 
@@ -16,43 +17,30 @@ __all__ = [
     "BatchPredictionResponse",
     "ErrorResponse",
     "HealthResponse",
-    "PredictionRequest",
     "PredictionResponse",
+    "get_demo_features",
     "get_pre_campaign_features",
     "get_target_classes",
 ]
 
 
 @lru_cache
-def get_pre_campaign_features() -> list[str]:
-    """Load feature names from demo_features.json."""
+def get_demo_features() -> dict[str, float]:
+    """Load demo features dict from demo_features.json."""
     with DEMO_FEATURES_PATH.open() as f:
-        return list(json.load(f).keys())
+        return cast(dict[str, float], json.load(f))
+
+
+@lru_cache
+def get_pre_campaign_features() -> tuple[str, ...]:
+    """Load feature names from demo_features.json."""
+    return tuple(get_demo_features().keys())
 
 
 @lru_cache
 def get_target_classes() -> dict[int, str]:
     """Load target class mappings from config."""
     return load_config().training.target_classes
-
-
-class PredictionRequest(msgspec.Struct):
-    """Request schema for prediction endpoint.
-
-    Uses a features dict for simplicity instead of 67 individual fields.
-    """
-
-    features: dict[str, float]
-
-    def __post_init__(self) -> None:
-        """Validate required features are present."""
-        expected = get_pre_campaign_features()
-        missing = set(expected) - set(self.features.keys())
-        if missing:
-            raise ValueError(f"Missing required features: {sorted(missing)}")
-        extra = set(self.features.keys()) - set(expected)
-        if extra:
-            raise ValueError(f"Unknown features: {sorted(extra)}")
 
 
 class PredictionResponse(msgspec.Struct):

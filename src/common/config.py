@@ -13,6 +13,7 @@ from src.training.config_train import CatBoostConfig, TrainingConfig
 
 __all__ = [
     "GCPConfig",
+    "ServingConfig",
     "Settings",
     "VertexAIConfig",
     "load_config",
@@ -44,6 +45,13 @@ class VertexAIConfig(msgspec.Struct):
     plots_gcs_path: str
 
 
+class ServingConfig(msgspec.Struct):
+    """API serving configuration."""
+
+    prediction_type: str = "Class"
+    max_batch_size: int = 100
+
+
 class Settings(msgspec.Struct):
     """Application settings loaded from config.yaml.
 
@@ -55,6 +63,7 @@ class Settings(msgspec.Struct):
     catboost: CatBoostConfig
     vertex_ai: VertexAIConfig
     data_etl: DataETLConfig
+    serving: ServingConfig = msgspec.field(default_factory=ServingConfig)
     env: str = "local"  # Operational - default to local
 
     @property

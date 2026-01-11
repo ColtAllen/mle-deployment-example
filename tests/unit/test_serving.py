@@ -4,19 +4,35 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
+from litestar.exceptions import HTTPException
 
-from src.serving.exceptions import ModelError, ModelNotFoundError, PredictionError
+from src.serving.exceptions import PredictionError
 from src.serving.predictor import load_model_from_gcs, predict
 from src.serving.schemas import (
     BatchPredictionRequest,
     BatchPredictionResponse,
     ErrorResponse,
     HealthResponse,
-    PredictionRequest,
     PredictionResponse,
+    get_demo_features,
     get_pre_campaign_features,
     get_target_classes,
 )
+
+
+@pytest.mark.unit
+class TestGetDemoFeatures:
+    """Tests for get_demo_features function."""
+
+    def test_returns_67_features(self):
+        """Return dict of 67 pre-campaign feature values."""
+        features = get_demo_features()
+
+        assert len(features) == 67
+        assert "g1_1" in features
+        assert "g2_20" in features
+        assert "c_27" in features
+        assert isinstance(features["g1_1"], float)
 
 
 @pytest.mark.unit
@@ -24,7 +40,7 @@ class TestGetPreCampaignFeatures:
     """Tests for get_pre_campaign_features function."""
 
     def test_returns_67_features(self):
-        """Return list of 67 pre-campaign feature names."""
+        """Return tuple of 67 pre-campaign feature names."""
         features = get_pre_campaign_features()
 
         assert len(features) == 67
@@ -54,34 +70,6 @@ class TestGetTargetClasses:
         assert 0 in classes
         assert 1 in classes
         assert 2 in classes
-
-
-@pytest.mark.unit
-class TestPredictionRequest:
-    """Tests for PredictionRequest schema."""
-
-    def test_valid_request(self):
-        """Accept valid features with all 67 required fields."""
-        features = dict.fromkeys(get_pre_campaign_features(), 0.0)
-        request = PredictionRequest(features=features)
-
-        assert request.features["g1_1"] == 0.0
-        assert len(request.features) == 67
-
-    def test_missing_features_raises(self):
-        """Raise ValueError when required features missing."""
-        features = {"g1_1": 0.0}  # Missing most features
-
-        with pytest.raises(ValueError, match="Missing required features"):
-            PredictionRequest(features=features)
-
-    def test_extra_features_raises(self):
-        """Raise ValueError when extra features provided."""
-        features = dict.fromkeys(get_pre_campaign_features(), 0.0)
-        features["unknown_feature"] = 1.0
-
-        with pytest.raises(ValueError, match="Unknown features"):
-            PredictionRequest(features=features)
 
 
 @pytest.mark.unit
@@ -159,42 +147,6 @@ class TestErrorResponse:
 
 
 @pytest.mark.unit
-class TestModelError:
-    """Tests for ModelError exception."""
-
-    def test_stores_message(self):
-        """Store error message."""
-        error = ModelError("Something went wrong")
-
-        assert error.message == "Something went wrong"
-        assert str(error) == "Something went wrong"
-
-    def test_stores_details(self):
-        """Store optional details dict."""
-        error = ModelError("Error", details={"code": 500})
-
-        assert error.details == {"code": 500}
-
-    def test_details_default_empty(self):
-        """Default details to empty dict."""
-        error = ModelError("Error")
-
-        assert error.details == {}
-
-
-@pytest.mark.unit
-class TestModelNotFoundError:
-    """Tests for ModelNotFoundError exception."""
-
-    def test_inherits_model_error(self):
-        """Inherit from ModelError."""
-        error = ModelNotFoundError("Not found")
-
-        assert isinstance(error, ModelError)
-        assert error.message == "Not found"
-
-
-@pytest.mark.unit
 class TestPredictionError:
     """Tests for PredictionError exception."""
 
@@ -202,38 +154,36 @@ class TestPredictionError:
         """Prefix message with 'Prediction failed:'."""
         error = PredictionError("Invalid input")
 
-        assert "Prediction failed:" in error.message
-        assert "Invalid input" in error.message
+        assert "Prediction failed:" in str(error)
+        assert "Invalid input" in str(error)
 
-    def test_inherits_model_error(self):
-        """Inherit from ModelError."""
+    def test_inherits_exception(self):
+        """Inherit from Exception."""
         error = PredictionError("Error")
 
-        assert isinstance(error, ModelError)
+        assert isinstance(error, Exception)
 
 
 @pytest.mark.unit
 class TestLoadModelFromGCS:
     """Tests for load_model_from_gcs function."""
 
-    def test_downloads_and_loads_model(self):
+    @patch("src.serving.predictor.CatBoost")
+    @patch("src.serving.predictor.GCSClient")
+    def test_downloads_and_loads_model(self, mock_gcs_class, mock_cb):
         """Download model from GCS and load with CatBoost."""
-        with (
-            patch("src.serving.predictor.GCSClient") as mock_gcs_class,
-            patch("src.serving.predictor.CatBoostClassifier") as mock_cb,
-        ):
-            mock_gcs_client = MagicMock()
-            mock_gcs_class.from_uri.return_value = (mock_gcs_client, "path/model.cbm")
+        mock_gcs_client = MagicMock()
+        mock_gcs_class.from_uri.return_value = (mock_gcs_client, "path/model.cbm")
 
-            mock_model = MagicMock()
-            mock_cb.return_value = mock_model
+        mock_model = MagicMock()
+        mock_cb.return_value = mock_model
 
-            result = load_model_from_gcs("gs://bucket/path/model.cbm")
+        result = load_model_from_gcs("gs://bucket/path/model.cbm")
 
-            mock_gcs_class.from_uri.assert_called_once_with("gs://bucket/path/model.cbm")
-            mock_gcs_client.download_file.assert_called_once()
-            mock_model.load_model.assert_called_once()
-            assert result == mock_model
+        mock_gcs_class.from_uri.assert_called_once_with("gs://bucket/path/model.cbm")
+        mock_gcs_client.download_file.assert_called_once()
+        mock_model.load_model.assert_called_once()
+        assert result == mock_model
 
 
 @pytest.mark.unit
@@ -241,30 +191,21 @@ class TestPredict:
     """Tests for predict function."""
 
     def test_returns_predictions_list(self):
-        """Return list of prediction dicts with prediction and probabilities."""
+        """Return list of prediction dicts with prediction."""
         mock_model = MagicMock()
         mock_model.predict.return_value = np.array([[1]])
-        mock_model.predict_proba.return_value = np.array([[0.1, 0.7, 0.2]])
 
         features = [dict.fromkeys(get_pre_campaign_features(), 0.0)]
         results = predict(mock_model, features)
 
         assert len(results) == 1
         assert "prediction" in results[0]
-        assert "probabilities" in results[0]
         assert results[0]["prediction"] == 1
 
     def test_batch_predictions(self):
         """Handle batch predictions for multiple samples."""
         mock_model = MagicMock()
         mock_model.predict.return_value = np.array([[0], [1], [2]])
-        mock_model.predict_proba.return_value = np.array(
-            [
-                [0.8, 0.1, 0.1],
-                [0.1, 0.7, 0.2],
-                [0.1, 0.2, 0.7],
-            ]
-        )
 
         features = [dict.fromkeys(get_pre_campaign_features(), 0.0) for _ in range(3)]
         results = predict(mock_model, features)
@@ -273,21 +214,6 @@ class TestPredict:
         assert results[0]["prediction"] == 0
         assert results[1]["prediction"] == 1
         assert results[2]["prediction"] == 2
-
-    def test_probabilities_format(self):
-        """Probabilities have string keys and float values."""
-        mock_model = MagicMock()
-        mock_model.predict.return_value = np.array([[1]])
-        mock_model.predict_proba.return_value = np.array([[0.1, 0.7, 0.2]])
-
-        features = [dict.fromkeys(get_pre_campaign_features(), 0.0)]
-        results = predict(mock_model, features)
-
-        probs = results[0]["probabilities"]
-        assert "0" in probs
-        assert "1" in probs
-        assert "2" in probs
-        assert isinstance(probs["0"], float)
 
     def test_raises_prediction_error_on_failure(self):
         """Wrap exceptions in PredictionError."""
@@ -299,13 +225,34 @@ class TestPredict:
         with pytest.raises(PredictionError):
             predict(mock_model, features)
 
+    def test_raises_prediction_error_on_missing_features(self):
+        """Raise PredictionError when features are missing."""
+        mock_model = MagicMock()
+
+        features = [{"g1_1": 0.0}]  # Missing most features
+
+        with pytest.raises(PredictionError, match="missing features"):
+            predict(mock_model, features)
+
+    def test_accepts_prediction_type_parameter(self):
+        """Accept prediction_type parameter."""
+        mock_model = MagicMock()
+        mock_model.predict.return_value = np.array([[1]])
+
+        features = [dict.fromkeys(get_pre_campaign_features(), 0.0)]
+        predict(mock_model, features, prediction_type="Probability")
+
+        mock_model.predict.assert_called_once()
+        call_kwargs = mock_model.predict.call_args[1]
+        assert call_kwargs["prediction_type"] == "Probability"
+
 
 @pytest.mark.unit
 class TestAppDependencies:
     """Tests for app.py dependency providers."""
 
     def test_get_model_raises_when_not_loaded(self):
-        """get_model raises ModelNotFoundError when model is None."""
+        """get_model raises HTTPException when model is None."""
         import src.serving.app as app_module
 
         original_model = app_module._model
@@ -314,8 +261,9 @@ class TestAppDependencies:
 
             import asyncio
 
-            with pytest.raises(ModelNotFoundError, match="Model not loaded"):
+            with pytest.raises(HTTPException) as exc_info:
                 asyncio.run(app_module.get_model())
+            assert exc_info.value.status_code == 503
         finally:
             app_module._model = original_model
 
@@ -354,18 +302,6 @@ class TestAppDependencies:
 @pytest.mark.unit
 class TestExceptionHandlers:
     """Tests for exception handler functions."""
-
-    def test_model_not_found_handler(self):
-        """model_not_found_handler returns 503 response."""
-        from src.serving.app import model_not_found_handler
-
-        mock_request = MagicMock()
-        exc = ModelNotFoundError("Model not found")
-
-        response = model_not_found_handler(mock_request, exc)
-
-        assert response.status_code == 503
-        assert response.content is not None
 
     def test_prediction_error_handler(self):
         """prediction_error_handler returns 500 response."""

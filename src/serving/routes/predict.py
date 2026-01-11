@@ -1,16 +1,17 @@
 """Prediction endpoints."""
 
-import json
-from pathlib import Path
-
 from catboost import CatBoostClassifier
 from litestar import Controller, get, post
 from litestar.exceptions import ClientException
 
+from src.common.config import load_config
 from src.serving.predictor import predict
-from src.serving.schemas import BatchPredictionRequest, BatchPredictionResponse, PredictionResponse
-
-DEMO_DATA_PATH = Path(__file__).parent.parent.parent.parent / "data" / "demo_features.json"
+from src.serving.schemas import (
+    BatchPredictionRequest,
+    BatchPredictionResponse,
+    PredictionResponse,
+    get_demo_features,
+)
 
 
 class PredictController(Controller):
@@ -34,12 +35,17 @@ class PredictController(Controller):
             BatchPredictionResponse with predictions for each sample.
 
         Raises:
-            ClientException: If batch size exceeds 100 samples.
+            ClientException: If batch size exceeds configured maximum.
         """
-        if len(data.predictions) > 100:
-            raise ClientException(detail="Maximum batch size is 100 samples", status_code=400)
+        settings = load_config()
+        max_batch_size = settings.serving.max_batch_size
 
-        results = predict(model, data.predictions)
+        if len(data.predictions) > max_batch_size:
+            raise ClientException(
+                detail=f"Maximum batch size is {max_batch_size} samples", status_code=400
+            )
+
+        results = predict(model, data.predictions, prediction_type=settings.serving.prediction_type)
 
         return BatchPredictionResponse(
             predictions=[
@@ -57,10 +63,10 @@ class PredictController(Controller):
         Returns:
             PredictionResponse for the demo sample.
         """
-        with DEMO_DATA_PATH.open() as f:
-            demo_features = json.load(f)
+        settings = load_config()
+        demo_features = get_demo_features()
 
-        results = predict(model, [demo_features])
+        results = predict(model, [demo_features], prediction_type=settings.serving.prediction_type)
         result = results[0]
 
         return PredictionResponse.from_prediction(prediction=result["prediction"])

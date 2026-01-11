@@ -6,6 +6,8 @@ import numpy as np
 import pytest
 from litestar import Litestar
 from litestar.di import Provide
+from litestar.exceptions import HTTPException
+from litestar.status_codes import HTTP_503_SERVICE_UNAVAILABLE
 from litestar.testing import TestClient
 
 from src.serving.routes.health import HealthController
@@ -25,24 +27,18 @@ def mock_catboost_model():
 @pytest.fixture
 def test_app_no_model():
     """Create test app without model."""
-    from src.serving.exceptions import ModelNotFoundError
 
     async def get_model():
-        raise ModelNotFoundError("Model not loaded")
+        raise HTTPException(status_code=HTTP_503_SERVICE_UNAVAILABLE, detail="Model not loaded")
 
     async def get_model_optional():
         return None
-
-    from src.serving.app import model_not_found_handler
 
     app = Litestar(
         route_handlers=[HealthController, PredictController],
         dependencies={
             "model": Provide(get_model),
             "model_optional": Provide(get_model_optional),
-        },
-        exception_handlers={
-            ModelNotFoundError: model_not_found_handler,
         },
     )
     return app

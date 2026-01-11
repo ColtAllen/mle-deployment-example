@@ -133,6 +133,7 @@ def load_training_data(
         ValueError: If row counts don't match or IDs don't align
     """
     try:
+        # load from BigQuery
         features = bq_client.load(table_id=feature_table_id)
         targets_df = bq_client.load(table_id=target_table_id)
 
@@ -172,9 +173,10 @@ def preprocess_training_data(
     Returns:
         CatBoost Pool object
     """
+    # Drop metadata columns like LOAD_TIMESTAMP
     features = features.drop(columns=drop_columns, errors="ignore").copy()
 
-    # Filter categorical features to only those present in data
+    # Exclude any categorical features not present in the data
     cat_features = [c for c in categorical_features if c in features.columns]
 
     return Pool(features, target, cat_features=cat_features)
@@ -198,6 +200,7 @@ def kfold_cv(
     """
     config = model_config.copy()
 
+    # run k-fold CV
     _, models = cv(
         pool=pool,
         params=config,
@@ -205,7 +208,7 @@ def kfold_cv(
         return_models=True,  # required to extract tree counts
     )
 
-    # Take median iteration count across folds to prevent overfitting
+    # Extract median iteration count across folds as a parameter for final model
     n_trees_per_fold = [model.tree_count_ for model in models]
     med_iterations = int(np.floor(np.median(n_trees_per_fold)))
 
@@ -233,7 +236,7 @@ def fit_model(
     """
     config = model_config.copy()
 
-    # Because prod model is being fit to full dataset, iterations needed to prevent overfitting
+    # Iterations used for early stopping to prevent overfitting
     config["iterations"] = iterations
 
     model = CatBoost(config)
@@ -295,12 +298,12 @@ def extract_model_params(
     """
     params = model.get_all_params()
 
-    # Remove excluded parameters
+    # Remove parameters that cannot be logged to VertexAI
     for param in exclude_params:
         params.pop(param, None)
 
     # Extract class labels
-    class_names = model.get_all_params().get("class_names", [])
+    class_names = model.get_all_params().get("class_names")
     labels = [str(label) for label in class_names]
 
     return params, labels
@@ -332,7 +335,7 @@ def extract_model_metrics(
     cls_report = classification_report(y_true, y_pred, output_dict=True)
 
     # Extract averaged metrics
-    avg_metrics = cls_report.get(classification_avg, {})
+    avg_metrics = cls_report.get(classification_avg)
 
     # Build confusion matrix
     normalize = confusion_normalize if confusion_normalize != "None" else None

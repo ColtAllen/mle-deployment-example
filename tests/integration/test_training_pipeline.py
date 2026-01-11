@@ -183,6 +183,7 @@ class TestTrainingMain:
                 experiment="test-experiment",
                 experiment_description="Test",
                 staging_bucket="test-bucket",
+                experiment_tensorboard=False,
             )
 
     def test_main_uploads_model(self, mock_settings, mock_model):

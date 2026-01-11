@@ -34,16 +34,16 @@ def main() -> int:
     Returns:
         Exit code (0 for success, 1 for failure)
     """
-    # Load config and parse CLI args
+    # Load config.yaml and parse CLI args
     args = parse_args()
     settings = load_config(args.config)
     settings = apply_settings_overrides(settings, args)
 
-    # Let run name for experiments
+    # Create unique Run name for Vertex AI experiments
     run_time = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     run_name = f"training-{run_time}"
 
-    logger.info(f"Starting training run: {run_name}")
+    logger.info(f"Starting training run at {run_time}")
 
     # Initialize Vertex AI
     aiplatform.init(
@@ -77,6 +77,7 @@ def main() -> int:
         drop_columns=settings.training.drop_columns,
     )
 
+    # config.yaml stores model hyperparameters as a dict for easily customizable configurations
     model_config = settings.catboost.to_dict()
 
     # K-fold Cross-Validation. Return median number of iterations as a training stop point for final model
@@ -126,7 +127,7 @@ def main() -> int:
     logger.info(f"Profit lift: {all_metrics['profit_lift']:.2f}")
     logger.info(f"Targeting accuracy: {all_metrics['targeting_accuracy']:.4f}")
 
-    # Vertex AI logging with execution context
+    # Log params, metrics, and artifacts like model URI to Vertex AI ExperimentRun
     with aiplatform.start_run(run=run_name) as run:
         run.log_params(params)
         run.log_metrics(all_metrics)

@@ -62,3 +62,7 @@ data_etl:
   gcs_bucket: code-challenge-bucket
   seed:
   if_exists: append
+
+serving:
+  prediction_type: Class
+  max_batch_size: 100
