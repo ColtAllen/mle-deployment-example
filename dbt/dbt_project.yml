@@ -33,8 +33,8 @@ vars:
   max_null_percentage: 0.05
 
   # Drift detection thresholds
-  drift_z_threshold: 3
-  unalikeability_threshold: 0.1
+  drift_z_threshold: 2
+  label_drift_threshold: 0.1
 
 models:
   code_challenge:

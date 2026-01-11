@@ -62,6 +62,17 @@ def main() -> int:
         dataset_id=settings.gcp.dataset_id,
     )
 
+    # Check retraining flag before loading data
+    needs_retraining = bq_client.check_retraining_flag(
+        table_id=settings.training.metadata_table_id,
+    )
+
+    if not needs_retraining:
+        logger.info("RETRAIN_FLAG is FALSE for latest batch. Skipping training.")
+        return 0  # Exit successfully without training
+
+    logger.info("RETRAIN_FLAG is TRUE. Proceeding with training...")
+
     # Load and preprocess data
     features, target = load_training_data(
         bq_client=bq_client,
