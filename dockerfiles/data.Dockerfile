@@ -1,23 +1,21 @@
 # Data Simulation and dbt Image (~220MB)
 
-FROM python:3.13-slim as builder
+FROM python:3.13-slim AS builder
 
 WORKDIR /app
 
-# Install build dependencies
+# Install git (required for some dependencies)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
     git \
     && rm -rf /var/lib/apt/lists/*
 
-# Create virtual environment
-RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
+# Install uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
-# Install dependencies
+# Create virtual environment and install dependencies
 COPY pyproject.toml .
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir ".[data]"
+RUN uv venv /opt/venv && \
+    uv pip install --python /opt/venv/bin/python -r pyproject.toml --extra data
 
 # Production image
 FROM python:3.13-slim
