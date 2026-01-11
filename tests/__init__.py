@@ -1,1 +1,1 @@
-"""Test suite for the customer profitability prediction ML pipeline."""
+"""Test suite for the code challenge ML pipeline."""

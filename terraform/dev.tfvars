@@ -1,6 +1,6 @@
 # Development Environment Variables
 
-project_id  = "customer-profitability-dev"
+project_id  = "code-challenge-dev"
 region      = "europe-west3"
 environment = "dev"
 

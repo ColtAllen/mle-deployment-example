@@ -1,3 +1,3 @@
-"""Customer Group Profitability Prediction ML Pipeline."""
+"""Code Challenge ML Pipeline."""
 
 __version__ = "0.1.0"

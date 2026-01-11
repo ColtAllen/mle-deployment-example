@@ -1,7 +1,7 @@
 [project]
 name = "code-challenge"
 version = "0.1.0"
-description = "GCP ML pipeline for customer group profitability prediction."
+description = "GCP ML pipeline for code challenge."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

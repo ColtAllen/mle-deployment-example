@@ -3,7 +3,7 @@
 
 substitutions:
   _REGION: europe-west3
-  _REPOSITORY: customer-profitability
+  _REPOSITORY: code-challenge
   _ENV: dev
 
 steps:
@@ -82,7 +82,7 @@ steps:
   args:
   - run
   - deploy
-  - customer-profitability-api
+  - code-challenge-api
   - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api:${SHORT_SHA}
   - --region=${_REGION}
   waitFor: [push-api]
@@ -94,7 +94,7 @@ steps:
   args:
   - -c
   - |
-    SERVICE_URL=$(gcloud run services describe customer-profitability-api \
+    SERVICE_URL=$(gcloud run services describe code-challenge-api \
       --region=${_REGION} \
       --format='value(status.url)')
     curl -f "$SERVICE_URL/health" || exit 1
@@ -108,7 +108,7 @@ steps:
   - run
   - jobs
   - update
-  - customer-profitability-training
+  - code-challenge-training
   - --region=${_REGION}
   - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml:${SHORT_SHA}
   waitFor: [push-ml]
@@ -120,7 +120,7 @@ steps:
   - run
   - jobs
   - update
-  - customer-profitability-data-sim
+  - code-challenge-data-sim
   - --region=${_REGION}
   - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data:${SHORT_SHA}
   waitFor: [push-data]

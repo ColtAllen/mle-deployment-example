@@ -1,5 +1,5 @@
 # Main Terraform Configuration
-# Customer Profitability Prediction Pipeline
+# Code Challenge Pipeline
 
 provider "google" {
   project = var.project_id
@@ -13,7 +13,7 @@ provider "google-beta" {
 
 # Local values
 locals {
-  project_name = "customer-profitability"
+  project_name = "code-challenge"
   common_labels = merge(var.labels, {
     project     = local.project_name
     environment = var.environment

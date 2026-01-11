@@ -15,6 +15,9 @@ cd /app/dbt
 echo ">>> Installing dbt packages..."
 dbt deps
 
+echo ">>> Compiling dbt packages..."
+dbt compile
+
 echo ">>> Running dbt models..."
 dbt run
 

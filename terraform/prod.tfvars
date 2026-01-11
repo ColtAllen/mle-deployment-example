@@ -1,6 +1,6 @@
 # Production Environment Variables
 
-project_id  = "customer-profitability-prod"
+project_id  = "code-challenge-prod"
 region      = "europe-west3"
 environment = "prod"
 

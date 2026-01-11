@@ -173,6 +173,6 @@ jobs:
           context: .
           file: dockerfiles/${{ matrix.dockerfile }}.Dockerfile
           push: false
-          tags: customer-profitability-${{ matrix.dockerfile }}:test
+          tags: code-challenge-${{ matrix.dockerfile }}:test
           cache-from: type=gha
           cache-to: type=gha,mode=max

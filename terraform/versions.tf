@@ -17,7 +17,7 @@ terraform {
   # Backend configuration for state storage
   # Uncomment and configure for production use
   # backend "gcs" {
-  #   bucket = "customer-profitability-terraform-state"
+  #   bucket = "code-challenge-terraform-state"
   #   prefix = "terraform/state"
   # }
 }

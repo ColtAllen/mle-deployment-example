@@ -20,7 +20,7 @@ on:
 env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REGION: europe-west3
-  REPOSITORY: customer-profitability
+  REPOSITORY: code-challenge
 
 jobs:
   build-and-push:
@@ -118,7 +118,7 @@ jobs:
         id: deploy
         uses: google-github-actions/deploy-cloudrun@v2
         with:
-          service: customer-profitability-api
+          service: code-challenge-api
           region: ${{ env.REGION }}
           image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/api:${{ github.sha }}
 
@@ -148,13 +148,13 @@ jobs:
 
       - name: Update Training Job
         run: |
-          gcloud run jobs update customer-profitability-training \
+          gcloud run jobs update code-challenge-training \
             --region=${{ env.REGION }} \
             --image=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/ml:${{ github.sha }}
 
       - name: Update Data Sim Job
         run: |
-          gcloud run jobs update customer-profitability-data-sim \
+          gcloud run jobs update code-challenge-data-sim \
             --region=${{ env.REGION }} \
             --image=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/data:${{ github.sha }}
 
@@ -168,7 +168,7 @@ jobs:
         if: ${{ needs.deploy-api.result == 'success' && needs.update-jobs.result == 'success' }}
         run: |
           echo "✅ Deployment successful!"
-          echo "API: https://customer-profitability-api-${{ secrets.GCP_PROJECT_ID }}.run.app"
+          echo "API: https://code-challenge-api-${{ secrets.GCP_PROJECT_ID }}.run.app"
 
       - name: Notify on failure
         if: ${{ needs.deploy-api.result == 'failure' || needs.update-jobs.result == 'failure' }}

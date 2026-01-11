@@ -19,7 +19,7 @@ class HealthController(Controller):
             Dict with API name, version, and endpoint paths.
         """
         return {
-            "name": "Customer Profitability Prediction API",
+            "name": "Code Challenge Prediction API",
             "version": "2.0.0",
             "docs": "/schema",
             "health": "/health",

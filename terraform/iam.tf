@@ -2,8 +2,8 @@
 
 # Service Account for API
 resource "google_service_account" "api" {
-  account_id   = "cust-profit-api"
-  display_name = "Customer Profitability API Service Account"
+  account_id   = "code-challenge-api"
+  display_name = "Code Challenge API Service Account"
   description  = "Service account for the prediction API"
 
   depends_on = [google_project_service.services]
@@ -11,8 +11,8 @@ resource "google_service_account" "api" {
 
 # Service Account for Training Jobs
 resource "google_service_account" "training" {
-  account_id   = "cust-profit-training"
-  display_name = "Customer Profitability Training Service Account"
+  account_id   = "code-challenge-training"
+  display_name = "Code Challenge Training Service Account"
   description  = "Service account for training and data jobs"
 
   depends_on = [google_project_service.services]

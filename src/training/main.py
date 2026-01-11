@@ -163,7 +163,7 @@ def main() -> int:
                 model_artifact = aiplatform.Artifact.create(
                     schema_title="system.Model",
                     display_name=f"catboost-model-{run_time}",
-                    description="Trained CatBoost model for customer profitability prediction",
+                    description="Trained CatBoost model for code challenge prediction",
                     uri=model_uri,
                     resource_id=f"catboost-model-{run_time}",
                 )
