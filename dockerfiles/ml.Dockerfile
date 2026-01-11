@@ -28,8 +28,9 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-# Copy application code
+# Copy application code and config
 COPY src/ ./src/
+COPY config.yaml .
 
 # Create non-root user
 RUN useradd -m -u 1000 mluser && chown -R mluser:mluser /app

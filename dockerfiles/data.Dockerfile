@@ -33,8 +33,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=builder /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-# Copy application code
+# Copy application code and config
 COPY src/ ./src/
+COPY config.yaml .
 COPY dbt/ ./dbt/
 COPY scripts/ ./scripts/
 RUN chmod +x ./scripts/run_data_pipeline.sh

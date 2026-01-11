@@ -270,7 +270,7 @@ class TestPreprocessTrainingData:
 class TestKfoldCV:
     """Tests for kfold_cv function."""
 
-    def test_returns_median_iterations(self, sample_features_df, sample_targets_df):
+    def test_returns_median_iterations(self, sample_features_df, sample_targets_df, tmp_path):
         """Return median iterations from CV."""
         # Use subset of real fixture data
         features = sample_features_df.drop(
@@ -288,6 +288,8 @@ class TestKfoldCV:
             "loss_function": "MultiClass",
             "random_seed": 42,
             "verbose": False,
+            "allow_writing_files": False,
+            "train_dir": str(tmp_path),
         }
 
         iterations = kfold_cv(pool=pool, model_config=model_config, k_folds_cv=3)
@@ -301,7 +303,7 @@ class TestKfoldCV:
 class TestFitModel:
     """Tests for fit_model function."""
 
-    def test_returns_trained_model(self, sample_features_df, sample_targets_df):
+    def test_returns_trained_model(self, sample_features_df, sample_targets_df, tmp_path):
         """Return trained CatBoost model."""
         features = sample_features_df.drop(
             columns=["ID", "LOAD_TIMESTAMP", "row_modified", "modification_type"]
@@ -318,6 +320,8 @@ class TestFitModel:
             "loss_function": "MultiClass",
             "random_seed": 42,
             "verbose": False,
+            "allow_writing_files": False,
+            "train_dir": str(tmp_path),
         }
 
         model = fit_model(pool=pool, model_config=model_config, iterations=5)
