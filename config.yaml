@@ -48,7 +48,7 @@ catboost:
 
 vertex_ai:
   experiment_name: code-challenge-catboost
-  experiment_description:
+  experiment_description: prod run of catboost model
   staging_bucket: code-challenge-bucket
   model_uri_path: models/latest_uri.txt
   model_gcs_path: catboost

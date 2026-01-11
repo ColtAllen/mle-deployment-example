@@ -36,7 +36,7 @@ class VertexAIConfig(msgspec.Struct):
     """Vertex AI experiment configuration."""
 
     experiment_name: str
-    experiment_description: str = ""  # Operational - empty default ok
+    experiment_description: str
     # GCS paths for artifact storage
     staging_bucket: str
     model_uri_path: str
