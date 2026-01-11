@@ -13,37 +13,29 @@ class CatBoostConfig(msgspec.Struct):
     """
 
     # Mandatory - core hyperparameters
-    iterations: int
-    learning_rate: float
-    depth: int
-    l2_leaf_reg: float
     loss_function: str
     eval_metric: str
     early_stopping_rounds: int
-    random_seed: int
     langevin: bool
     # Operational - sensible defaults
+    random_seed: int | None = None
     verbose: bool = False
+    allow_writing_files: bool = False
     task_type: str = "CPU"
     thread_count: int = -1
-    allow_writing_files: bool = False
 
     def to_dict(self) -> dict:
         """Convert to CatBoost parameter dict."""
         return {
-            "iterations": self.iterations,
-            "learning_rate": self.learning_rate,
-            "depth": self.depth,
-            "l2_leaf_reg": self.l2_leaf_reg,
             "loss_function": self.loss_function,
             "eval_metric": self.eval_metric,
             "early_stopping_rounds": self.early_stopping_rounds,
-            "random_seed": self.random_seed,
             "langevin": self.langevin,
+            "random_seed": self.random_seed,
             "verbose": self.verbose,
+            "allow_writing_files": self.allow_writing_files,
             "task_type": self.task_type,
             "thread_count": self.thread_count,
-            "allow_writing_files": self.allow_writing_files,
         }
 
 
@@ -55,14 +47,10 @@ class TrainingConfig(msgspec.Struct):
     """
 
     # Mandatory fields
-    test_size: float
-    random_state: int
     target_classes: dict[int, str]
     categorical_features: list[str]
     drop_columns: list[str]
     k_folds_cv: int
-    min_accuracy: float
-    min_profit_lift: float
 
     # Vertex AI logging configuration (with defaults)
     generate_shap_plot: bool = True

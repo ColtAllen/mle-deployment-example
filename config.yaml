@@ -6,8 +6,6 @@ gcp:
   target_table_id: mart_targets
 
 training:
-  test_size: 0.20
-  random_state: 38
   target_classes:
     0: neither
     1: group_1
@@ -22,8 +20,6 @@ training:
   - ID
   - LOAD_TIMESTAMP
   k_folds_cv: 5
-  min_accuracy: 0.55
-  min_profit_lift: 5.0
   generate_shap_plot: true
   shap_n_bars: 10
   classification_avg: weighted avg
@@ -40,15 +36,11 @@ training:
     wrong_no_target: -100
 
 catboost:
-  iterations: 1000
-  learning_rate: 0.03
-  depth: 6
-  l2_leaf_reg: 3.0
-  random_seed: 42
   loss_function: MultiClass
   eval_metric: Accuracy
   early_stopping_rounds: 20
   langevin: true
+  random_seed:
   verbose: false
   allow_writing_files: false
   task_type: CPU
@@ -57,7 +49,6 @@ catboost:
 vertex_ai:
   experiment_name: code-challenge-catboost
   staging_bucket: code-challenge-bucket
-  model_id: ''
   model_uri_path: models/latest_uri.txt
   model_gcs_path: catboost
   plots_gcs_path: plots
@@ -69,3 +60,4 @@ data_etl:
   drift_probability: 0.3
   gcs_bucket: code-challenge-bucket
   seed:
+  if_exists: append
