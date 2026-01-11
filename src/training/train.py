@@ -13,7 +13,7 @@ from src.common import GCSClient
 from src.data_etl import BigQueryClient
 
 __all__ = [
-    "calculate_profit_metrics",
+    "calculate_business_metrics",
     "extract_model_metrics",
     "extract_model_params",
     "fit_model",
@@ -25,13 +25,18 @@ __all__ = [
 ]
 
 
-def calculate_profit_metrics(
+def calculate_business_metrics(
     *,
     y_true: np.ndarray,
     y_pred: np.ndarray,
     metric_payoff: dict[str, int],
 ) -> dict[str, float]:
-    """Calculate business profit metrics vs uniform random baseline.
+    """Calculate expected business profit amount and uplift from baseline.
+
+    This metric uses uniform random sampling (1/3 each class) as a predictive baseline,
+    and calculates the expected profit from the targeted customer group for comparison.
+    Model predictions are compared against baseline to determine profit lift.
+    Percent accuracy of correctly-targeted customer groups is also provided.
 
     Args:
         y_true: True target values
@@ -49,20 +54,13 @@ def calculate_profit_metrics(
         - profit_lift: Ratio of model to baseline profit
         - targeting_accuracy: Accuracy on profitable campaigns only
     """
-    if metric_payoff is None:
-        metric_payoff = {
-            "correct_target": 50,
-            "wrong_target": -50,
-            "correct_no_target": 0,
-            "wrong_no_target": -100,
-        }
-
     y_true = np.asarray(y_true)
     y_pred = np.asarray(y_pred)
 
     neither_mask = y_true == 0
     correct_mask = y_true == y_pred
 
+    # Apply payoff logic to predictions
     profit = np.where(
         neither_mask,
         np.where(

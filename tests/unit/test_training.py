@@ -9,7 +9,7 @@ from catboost import Pool
 
 from src.training.config_train import CatBoostConfig, TrainingConfig
 from src.training.train import (
-    calculate_profit_metrics,
+    calculate_business_metrics,
     extract_model_metrics,
     extract_model_params,
     fit_model,
@@ -76,8 +76,8 @@ class TestTrainingConfig:
 
 
 @pytest.mark.unit
-class TestCalculateProfitMetrics:
-    """Tests for calculate_profit_metrics function."""
+class TestCalculateBusinessMetrics:
+    """Tests for calculate_business_metrics function."""
 
     def test_perfect_predictions(self):
         """All correct predictions yields positive profit."""
@@ -90,7 +90,7 @@ class TestCalculateProfitMetrics:
             "wrong_no_target": -100,
         }
 
-        metrics = calculate_profit_metrics(y_true=y_true, y_pred=y_pred, metric_payoff=payoff)
+        metrics = calculate_business_metrics(y_true=y_true, y_pred=y_pred, metric_payoff=payoff)
 
         assert metrics["model_profit"] > 0
         assert metrics["targeting_accuracy"] == 1.0
@@ -106,7 +106,7 @@ class TestCalculateProfitMetrics:
             "wrong_no_target": -100,
         }
 
-        metrics = calculate_profit_metrics(y_true=y_true, y_pred=y_pred, metric_payoff=payoff)
+        metrics = calculate_business_metrics(y_true=y_true, y_pred=y_pred, metric_payoff=payoff)
 
         assert metrics["model_profit"] < 0
         assert metrics["targeting_accuracy"] == 0.0
@@ -127,7 +127,7 @@ class TestCalculateProfitMetrics:
             "wrong_no_target": -100,
         }
 
-        metrics = calculate_profit_metrics(
+        metrics = calculate_business_metrics(
             y_true=np.array(y_true), y_pred=np.array(y_pred), metric_payoff=payoff
         )
 
@@ -148,7 +148,7 @@ class TestCalculateProfitMetrics:
             "wrong_no_target": -100,
         }
 
-        metrics = calculate_profit_metrics(y_true=y_true, y_pred=y_pred, metric_payoff=payoff)
+        metrics = calculate_business_metrics(y_true=y_true, y_pred=y_pred, metric_payoff=payoff)
 
         assert "profit_lift" in metrics
         assert "baseline_profit" in metrics
@@ -167,7 +167,7 @@ class TestCalculateProfitMetrics:
             "wrong_no_target": -100,
         }
 
-        metrics = calculate_profit_metrics(y_true=y_true, y_pred=y_pred, metric_payoff=payoff)
+        metrics = calculate_business_metrics(y_true=y_true, y_pred=y_pred, metric_payoff=payoff)
 
         # 1 out of 2 profitable campaigns predicted correctly
         assert metrics["targeting_accuracy"] == 0.5

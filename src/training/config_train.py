@@ -66,7 +66,7 @@ class TrainingConfig(msgspec.Struct):
     )
     metric_payoff: dict[str, int] = msgspec.field(
         default_factory=lambda: {
-            "correct_target": 50,
+            "correct_target": 100,
             "wrong_target": -50,
             "correct_no_target": 0,
             "wrong_no_target": -100,

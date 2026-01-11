@@ -14,7 +14,7 @@ from src.common.config import load_config
 from src.data_etl import BigQueryClient
 from src.training.cli_train import parse_args
 from src.training.train import (
-    calculate_profit_metrics,
+    calculate_business_metrics,
     extract_model_metrics,
     extract_model_params,
     fit_model,
@@ -101,7 +101,7 @@ def main() -> int:
     y_true = target.to_numpy()
 
     # Calculate business metrics
-    profit_metrics = calculate_profit_metrics(
+    profit_metrics = calculate_business_metrics(
         y_true=y_true,
         y_pred=y_pred,
         metric_payoff=settings.training.metric_payoff,
