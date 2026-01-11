@@ -34,6 +34,7 @@ repos:
   - id: mypy
     exclude: ^tests/
     additional_dependencies:
+    - google-cloud-storage
     - pandas-stubs
     - types-requests
     - types-PyYAML
