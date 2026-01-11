@@ -23,6 +23,8 @@ steps:
   waitFor: [test]
   args:
   - build
+  - --platform
+  - linux/amd64
   - -t
   - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/api:${SHORT_SHA}
   - -t
@@ -37,6 +39,8 @@ steps:
   waitFor: [test]
   args:
   - build
+  - --platform
+  - linux/amd64
   - -t
   - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/ml:${SHORT_SHA}
   - -t
@@ -51,6 +55,8 @@ steps:
   waitFor: [test]
   args:
   - build
+  - --platform
+  - linux/amd64
   - -t
   - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/data:${SHORT_SHA}
   - -t

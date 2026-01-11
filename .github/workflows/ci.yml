@@ -165,6 +165,7 @@ jobs:
           context: .
           file: dockerfiles/${{ matrix.dockerfile }}.Dockerfile
           push: false
+          platforms: linux/amd64
           tags: code-challenge-${{ matrix.dockerfile }}:test
           cache-from: type=gha
           cache-to: type=gha,mode=max

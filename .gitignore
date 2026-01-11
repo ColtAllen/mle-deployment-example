@@ -219,6 +219,8 @@ logs/
 # Terraform
 terraform/.terraform/
 terraform/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
 
 # Claude
 .claude/

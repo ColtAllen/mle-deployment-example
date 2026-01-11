@@ -59,6 +59,7 @@ jobs:
           context: .
           file: dockerfiles/api.Dockerfile
           push: true
+          platforms: linux/amd64
           tags: |
             ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/api:${{ github.sha }}
             ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/api:latest
@@ -72,6 +73,7 @@ jobs:
           context: .
           file: dockerfiles/ml.Dockerfile
           push: true
+          platforms: linux/amd64
           tags: |
             ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/ml:${{ github.sha }}
             ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/ml:latest
@@ -85,6 +87,7 @@ jobs:
           context: .
           file: dockerfiles/data.Dockerfile
           push: true
+          platforms: linux/amd64
           tags: |
             ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/data:${{ github.sha }}
             ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/data:latest
