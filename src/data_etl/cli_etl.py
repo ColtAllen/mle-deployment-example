@@ -19,9 +19,6 @@ def parse_args() -> argparse.Namespace:
                 "--dataset-id",
                 {"type": str, "default": None, "help": "Override BigQuery dataset ID"},
             ),
-            (
-                "--gcs-bucket",
-                {"type": str, "default": None, "help": "Override GCS bucket name"},
-            ),
+            # Note: --gcs-bucket is auto-generated from DataETLConfig.gcs_bucket via struct_types
         ],
     )

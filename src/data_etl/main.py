@@ -57,6 +57,7 @@ def main() -> int:
     bq.write(
         df=new_data,
         table_id=settings.data_etl.raw_table_id,
+        if_exists=settings.data_etl.if_exists,
     )
 
     logger.info(f"Wrote {len(new_data)} rows to BigQuery")
