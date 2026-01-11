@@ -24,13 +24,13 @@ output "api_service_account" {
 # Storage Outputs
 output "gcs_bucket" {
   description = "GCS bucket for all pipeline data"
-  value       = google_storage_bucket.main.name
+  value       = data.google_storage_bucket.main.name
 }
 
 # BigQuery Outputs
 output "bigquery_dataset" {
   description = "BigQuery dataset"
-  value       = google_bigquery_dataset.main.dataset_id
+  value       = data.google_bigquery_dataset.main.dataset_id
 }
 
 # Artifact Registry

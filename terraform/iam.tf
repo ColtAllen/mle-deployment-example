@@ -29,21 +29,21 @@ resource "google_service_account" "data_sim" {
 
 # API Service Account - GCS read for models
 resource "google_storage_bucket_iam_member" "api_bucket_reader" {
-  bucket = google_storage_bucket.main.name
+  bucket = data.google_storage_bucket.main.name
   role   = "roles/storage.objectViewer"
   member = "serviceAccount:${google_service_account.api.email}"
 }
 
 # Training Service Account - GCS read/write
 resource "google_storage_bucket_iam_member" "training_bucket_admin" {
-  bucket = google_storage_bucket.main.name
+  bucket = data.google_storage_bucket.main.name
   role   = "roles/storage.objectAdmin"
   member = "serviceAccount:${google_service_account.training.email}"
 }
 
 # Training Service Account - BigQuery read/write
 resource "google_bigquery_dataset_iam_member" "training_bq_editor" {
-  dataset_id = google_bigquery_dataset.main.dataset_id
+  dataset_id = data.google_bigquery_dataset.main.dataset_id
   role       = "roles/bigquery.dataEditor"
   member     = "serviceAccount:${google_service_account.training.email}"
 }
@@ -63,14 +63,14 @@ resource "google_project_iam_member" "training_vertex_user" {
 
 # Data Sim Service Account - GCS read/write
 resource "google_storage_bucket_iam_member" "data_sim_bucket_admin" {
-  bucket = google_storage_bucket.main.name
+  bucket = data.google_storage_bucket.main.name
   role   = "roles/storage.objectAdmin"
   member = "serviceAccount:${google_service_account.data_sim.email}"
 }
 
 # Data Sim Service Account - BigQuery read/write
 resource "google_bigquery_dataset_iam_member" "data_sim_bq_editor" {
-  dataset_id = google_bigquery_dataset.main.dataset_id
+  dataset_id = data.google_bigquery_dataset.main.dataset_id
   role       = "roles/bigquery.dataEditor"
   member     = "serviceAccount:${google_service_account.data_sim.email}"
 }
