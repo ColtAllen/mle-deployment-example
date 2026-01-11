@@ -1,5 +1,5 @@
 # dbt Project Configuration
-# Customer Group Profitability Prediction Pipeline
+# Code Challenge Pipeline
 # https://docs.getdbt.com/reference/dbt_project.yml
 
 name: 'code_challenge'
