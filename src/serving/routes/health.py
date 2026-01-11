@@ -12,7 +12,7 @@ class HealthController(Controller):
     path = ""
 
     @get("/")
-    async def root(self) -> dict:
+    async def root(self) -> dict[str, str]:
         """Root endpoint with API info.
 
         Returns:

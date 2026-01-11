@@ -81,18 +81,19 @@ def _drift_data(*, df: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
         replace=False,
     )
 
-    match effects:
-        case "nulls":
-            null_rate = rng.uniform(0.01, 0.05)
-            df = df.mask(rng.random(df.shape) < null_rate)
-        case "out_of_range":
-            for col in rng.choice(numeric_cols, size=min(5, len(numeric_cols)), replace=False):
-                df.loc[rng.random(len(df)) < 0.15, col] *= rng.choice([-10, 10])
-        case "mean_shift":
-            for col in rng.choice(numeric_cols, size=min(5, len(numeric_cols)), replace=False):
-                df[col] += df[col].std() * rng.uniform(2, 4) * rng.choice([-1, 1])
-        case "variance":
-            col = rng.choice(numeric_cols)
-            df[col] *= rng.uniform(2, 5)
+    for effect in effects:
+        match effect:
+            case "nulls":
+                null_rate = rng.uniform(0.01, 0.05)
+                df = df.mask(rng.random(df.shape) < null_rate)
+            case "out_of_range":
+                for col in rng.choice(numeric_cols, size=min(5, len(numeric_cols)), replace=False):
+                    df.loc[rng.random(len(df)) < 0.15, col] *= rng.choice([-10, 10])
+            case "mean_shift":
+                for col in rng.choice(numeric_cols, size=min(5, len(numeric_cols)), replace=False):
+                    df[col] += df[col].std() * rng.uniform(2, 4) * rng.choice([-1, 1])
+            case "variance":
+                col = rng.choice(numeric_cols)
+                df[col] *= rng.uniform(2, 5)
 
     return df
