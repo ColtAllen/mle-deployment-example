@@ -52,6 +52,7 @@ def main() -> int:
         experiment=settings.vertex_ai.experiment_name,
         experiment_description=settings.vertex_ai.experiment_description,
         staging_bucket=settings.vertex_ai.staging_bucket,
+        experiment_tensorboard=False,
     )
 
     # Initialize Cloud Storage and BigQuery
