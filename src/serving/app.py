@@ -16,6 +16,8 @@ from src.serving.predictor import load_model_from_gcs
 from src.serving.routes.health import HealthController
 from src.serving.routes.predict import PredictController
 
+__all__ = ["app", "create_app"]
+
 _model: CatBoostClassifier | None = None
 
 
@@ -50,7 +52,14 @@ def prediction_error_handler(request: Request, exc: PredictionError) -> Response
 
 
 def create_app(settings: Settings | None = None) -> Litestar:
-    """Create Litestar application."""
+    """Create Litestar application.
+
+    Args:
+        settings: Optional settings override for testing. If None, loads from config.yaml.
+
+    Returns:
+        Configured Litestar application instance.
+    """
     settings = settings or load_config()
 
     @asynccontextmanager

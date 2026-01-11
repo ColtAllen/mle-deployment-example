@@ -24,7 +24,18 @@ class PredictController(Controller):
         model: CatBoostClassifier,
         data: BatchPredictionRequest,
     ) -> BatchPredictionResponse:
-        """Make predictions for one or more samples."""
+        """Make batch predictions for multiple samples.
+
+        Args:
+            model: Injected CatBoostClassifier model.
+            data: Request containing list of feature dictionaries.
+
+        Returns:
+            BatchPredictionResponse with predictions for each sample.
+
+        Raises:
+            ClientException: If batch size exceeds 100 samples.
+        """
         if len(data.predictions) > 100:
             raise ClientException(detail="Maximum batch size is 100 samples", status_code=400)
 
@@ -36,7 +47,14 @@ class PredictController(Controller):
 
     @get("/demo")
     async def predict_demo(self, model: CatBoostClassifier) -> PredictionResponse:
-        """Demo prediction using static sample data."""
+        """Demo prediction using static sample data.
+
+        Args:
+            model: Injected CatBoostClassifier model.
+
+        Returns:
+            PredictionResponse for the demo sample.
+        """
         with DEMO_DATA_PATH.open() as f:
             demo_features = json.load(f)
 

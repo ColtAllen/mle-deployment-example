@@ -46,14 +46,14 @@ def generate_data(
 
 
 def load_from_gcs(*, bucket: str, blob_path: str) -> pd.DataFrame:
-    """Load Parquet files from GCS bucket.
+    """Load Parquet file from GCS bucket.
 
     Args:
         bucket: GCS bucket name
         blob_path: Path to blob within bucket
 
     Returns:
-        DataFrame with CSV contents
+        DataFrame with Parquet contents
     """
     client = storage.Client()
     bucket_obj = client.bucket(bucket)

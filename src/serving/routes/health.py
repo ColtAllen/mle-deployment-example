@@ -13,7 +13,11 @@ class HealthController(Controller):
 
     @get("/")
     async def root(self) -> dict:
-        """Root endpoint with API info."""
+        """Root endpoint with API info.
+
+        Returns:
+            Dict with API name, version, and endpoint paths.
+        """
         return {
             "name": "Customer Profitability Prediction API",
             "version": "2.0.0",
@@ -23,7 +27,14 @@ class HealthController(Controller):
 
     @get("/health")
     async def health(self, model_optional: CatBoostClassifier | None) -> HealthResponse:
-        """Health check endpoint."""
+        """Health check endpoint.
+
+        Args:
+            model_optional: Injected model, None if not loaded.
+
+        Returns:
+            HealthResponse with status and model availability.
+        """
         model_loaded = model_optional is not None
         return HealthResponse(
             status="healthy" if model_loaded else "degraded",

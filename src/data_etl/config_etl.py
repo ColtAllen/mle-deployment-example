@@ -16,4 +16,5 @@ class DataETLConfig(msgspec.Struct):
     n_samples: int
     drift_probability: float
     gcs_bucket: str
-    seed: int | None = None  # Operational - None means random
+    seed: int | None = None  # For synthetic data generation
+    if_exists: str = "append"  # BigQuery write behavior

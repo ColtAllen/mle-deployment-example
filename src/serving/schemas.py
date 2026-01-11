@@ -11,6 +11,17 @@ from src.common.config import load_config
 
 DEMO_FEATURES_PATH = Path(__file__).parent / "demo_features.json"
 
+__all__ = [
+    "BatchPredictionRequest",
+    "BatchPredictionResponse",
+    "ErrorResponse",
+    "HealthResponse",
+    "PredictionRequest",
+    "PredictionResponse",
+    "get_pre_campaign_features",
+    "get_target_classes",
+]
+
 
 @lru_cache
 def get_pre_campaign_features() -> list[str]:

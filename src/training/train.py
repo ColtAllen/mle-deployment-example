@@ -40,7 +40,7 @@ def calculate_profit_metrics(
     *,
     y_true: np.ndarray,
     y_pred: np.ndarray,
-    metric_payoff: dict[str, int] | None = None,
+    metric_payoff: dict[str, int],
 ) -> dict[str, float]:
     """Calculate business profit metrics vs uniform random baseline.
 
