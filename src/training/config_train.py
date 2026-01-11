@@ -39,6 +39,7 @@ class CatBoostConfig(msgspec.Struct):
             "eval_metric": self.eval_metric,
             "early_stopping_rounds": self.early_stopping_rounds,
             "random_seed": self.random_seed,
+            "langevin": self.langevin,
             "verbose": self.verbose,
             "task_type": self.task_type,
             "thread_count": self.thread_count,
@@ -49,9 +50,11 @@ class CatBoostConfig(msgspec.Struct):
 class TrainingConfig(msgspec.Struct):
     """Configuration for training pipeline.
 
-    All fields are mandatory - must be specified in config.yaml.
+    Mandatory fields must be specified in config.yaml.
+    New fields have sensible defaults for backward compatibility.
     """
 
+    # Mandatory fields
     test_size: float
     random_state: int
     target_classes: dict[int, str]
@@ -60,3 +63,25 @@ class TrainingConfig(msgspec.Struct):
     k_folds_cv: int
     min_accuracy: float
     min_profit_lift: float
+
+    # Vertex AI logging configuration (with defaults)
+    generate_shap_plot: bool = True
+    shap_n_bars: int = 10
+    classification_avg: str = "weighted avg"
+    confusion_normalize: str = "all"
+    exclude_params: list[str] = msgspec.field(
+        default_factory=lambda: [
+            "combinations_ctr",
+            "simple_ctr",
+            "pool_metainfo_options",
+            "class_names",
+        ]
+    )
+    metric_payoff: dict[str, int] = msgspec.field(
+        default_factory=lambda: {
+            "correct_target": 50,
+            "wrong_target": -50,
+            "correct_no_target": 0,
+            "wrong_no_target": -100,
+        }
+    )

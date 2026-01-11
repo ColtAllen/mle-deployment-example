@@ -6,21 +6,26 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import shap
-from google.cloud import aiplatform
+import pandas as pd
+from google.cloud import aiplatform, storage
 from loguru import logger
-from sklearn.metrics import accuracy_score, confusion_matrix
 
 from src.common.cli_utils import apply_settings_overrides
 from src.common.config import load_config
 from src.data_etl import BigQueryClient
 from src.training.cli_train import parse_args
 from src.training.train import (
+    SHAP_AVAILABLE,
     calculate_profit_metrics,
+    extract_model_metrics,
+    extract_model_params,
     fit_model,
-    k_fold_cross_validation,
+    gcs_upload,
+    kfold_cv,
     load_training_data,
     preprocess_training_data,
+    shap_plot,
+    write_model_uri,
 )
 
 __all__ = ["main"]
@@ -35,11 +40,13 @@ def main() -> int:
     args = parse_args()
     settings = load_config(args.config)
     settings = apply_settings_overrides(settings, args)
-    run_name = f"training-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}"
+
+    run_time = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    run_name = f"training-{run_time}"
 
     logger.info(f"Starting training run: {run_name}")
 
-    # Initialize Vertex AI
+    # Initialize clients
     aiplatform.init(
         project=settings.gcp.project_id,
         location=settings.gcp.region,
@@ -48,12 +55,13 @@ def main() -> int:
         staging_bucket=settings.vertex_ai.staging_bucket,
     )
 
-    # Load data from BigQuery
+    gcs_client = storage.Client(project=settings.gcp.project_id)
     bq_client = BigQueryClient(
         project_id=settings.gcp.project_id,
         dataset_id=settings.gcp.dataset_id,
     )
 
+    # Load and preprocess data
     features, target = load_training_data(
         bq_client=bq_client,
         feature_table_id=settings.gcp.feature_table_id,
@@ -61,7 +69,6 @@ def main() -> int:
         target_column="target",
     )
 
-    # Preprocess data
     pool = preprocess_training_data(
         features=features,
         target=target,
@@ -69,12 +76,11 @@ def main() -> int:
         drop_columns=settings.training.drop_columns,
     )
 
-    # Get model config
     model_config = settings.catboost.to_dict()
 
-    # Cross-validation
+    # Cross-validation (return type is now just int)
     logger.info("Running cross-validation...")
-    _, avg_iterations = k_fold_cross_validation(
+    avg_iterations = kfold_cv(
         pool=pool,
         model_config=model_config,
         k_folds_cv=settings.training.k_folds_cv,
@@ -88,84 +94,143 @@ def main() -> int:
         iterations=avg_iterations,
     )
 
-    # Evaluate
+    # Generate predictions and metrics
     y_pred = model.predict(pool).flatten().astype(int)
-    accuracy = accuracy_score(target, y_pred)
+    y_true = target.to_numpy()
+
     profit_metrics = calculate_profit_metrics(
-        y_true=target.to_numpy(),
+        y_true=y_true,
         y_pred=y_pred,
+        metric_payoff=settings.training.metric_payoff,
     )
 
-    logger.info(f"Accuracy: {accuracy:.4f}")
-    logger.info(f"Profit lift: {profit_metrics['profit_lift']:.2f}")
-    logger.info(f"Targeting accuracy: {profit_metrics['targeting_accuracy']:.4f}")
+    all_metrics, confusion_matrix_list = extract_model_metrics(
+        y_true=y_true,
+        y_pred=y_pred,
+        profit_metrics=profit_metrics,
+        classification_avg=settings.training.classification_avg,
+        confusion_normalize=settings.training.confusion_normalize,
+    )
+
+    params, labels = extract_model_params(
+        model=model,
+        exclude_params=settings.training.exclude_params,
+    )
+    params["training_rows"] = len(features)
+
+    # Log metrics
+    logger.info(f"Accuracy: {all_metrics['accuracy']:.4f}")
+    logger.info(f"Profit lift: {all_metrics['profit_lift']:.2f}")
+    logger.info(f"Targeting accuracy: {all_metrics['targeting_accuracy']:.4f}")
 
     # Log threshold warnings (non-blocking)
-    if accuracy < settings.training.min_accuracy:
-        logger.warning(f"Accuracy {accuracy:.4f} below threshold {settings.training.min_accuracy}")
-    if profit_metrics["profit_lift"] < settings.training.min_profit_lift:
+    if all_metrics["accuracy"] < settings.training.min_accuracy:
         logger.warning(
-            f"Profit lift {profit_metrics['profit_lift']:.2f} below threshold "
+            f"Accuracy {all_metrics['accuracy']:.4f} below threshold "
+            f"{settings.training.min_accuracy}"
+        )
+    if all_metrics["profit_lift"] < settings.training.min_profit_lift:
+        logger.warning(
+            f"Profit lift {all_metrics['profit_lift']:.2f} below threshold "
             f"{settings.training.min_profit_lift}"
         )
 
-    # Log to Vertex AI Experiments
+    # Vertex AI logging with execution context
     with aiplatform.start_run(run=run_name) as run:
-        params = model.get_all_params()
-        params["training_rows"] = len(features)
         run.log_params(params)
-
-        run.log_metrics(
-            {
-                "accuracy": accuracy,
-                "profit_lift": profit_metrics["profit_lift"],
-                "targeting_accuracy": profit_metrics["targeting_accuracy"],
-                "model_profit": profit_metrics["model_profit"],
-            }
+        run.log_metrics(all_metrics)
+        run.log_classification_metrics(
+            display_name="confusion-matrix",
+            labels=labels,
+            matrix=confusion_matrix_list,
         )
 
-        # Save artifacts to temp directory
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmpdir_path = Path(tmpdir)
+        # Create execution context for artifact logging
+        with aiplatform.start_execution(
+            schema_title="system.ContainerExecution",
+            display_name=f"training-execution-{run_time}",
+        ) as execution:
+            artifacts = []
 
-            # Save and log model
-            model_path = tmpdir_path / "model.cbm"
-            model.save_model(str(model_path))
-            run.log_model(
-                model=str(model_path),
-                artifact_id="catboost-model",
-            )
+            with tempfile.TemporaryDirectory() as tmpdir:
+                tmpdir_path = Path(tmpdir)
 
-            # Log confusion matrix
-            cm = confusion_matrix(target, y_pred)
-            run.log_classification_metrics(
-                labels=["neither", "group_1", "group_2"],
-                matrix=cm.tolist(),
-                display_name="Confusion Matrix",
-            )
+                # Save and upload model
+                model_path = tmpdir_path / "model.cbm"
+                model.save_model(str(model_path))
 
-            # Generate and log SHAP feature importance plot
-            logger.info("Generating SHAP feature importance...")
-            feature_data = pool.get_features()
-            explainer = shap.TreeExplainer(model)
-            shap_values = explainer.shap_values(feature_data)
+                model_uri = gcs_upload(
+                    client=gcs_client,
+                    bucket_name=settings.vertex_ai.staging_bucket,
+                    gcs_path=settings.vertex_ai.model_gcs_path,
+                    local_file_path=str(model_path),
+                    run_time=run_time,
+                )
 
-            plt.figure(figsize=(10, 8))
-            shap.summary_plot(
-                shap_values,
-                feature_data,
-                show=False,
-                plot_type="bar",
-            )
-            shap_path = tmpdir_path / "shap_importance.png"
-            plt.savefig(shap_path, bbox_inches="tight", dpi=150)
-            plt.close()
+                # Create model artifact
+                model_artifact = aiplatform.Artifact.create(
+                    schema_title="system.Model",
+                    display_name=f"catboost-model-{run_time}",
+                    description="Trained CatBoost model for customer profitability prediction",
+                    uri=model_uri,
+                    resource_id=f"catboost-model-{run_time}",
+                )
+                artifacts.append(model_artifact)
 
-            # Log SHAP plot as artifact
-            run.log_artifact(
-                artifact_path=str(shap_path),
-                artifact_id="shap-importance",
-            )
+                # Write model URI for serving discovery
+                write_model_uri(
+                    client=gcs_client,
+                    bucket_name=settings.vertex_ai.staging_bucket,
+                    uri_path=settings.vertex_ai.model_uri_path,
+                    model_uri=model_uri,
+                )
+
+                # Generate and upload SHAP plot if enabled and available
+                if settings.training.generate_shap_plot and SHAP_AVAILABLE:
+                    logger.info("Generating SHAP feature importance plot...")
+
+                    # Get feature data as DataFrame for SHAP
+                    feature_data = pool.get_features()
+                    feature_cols = [
+                        c for c in features.columns if c not in settings.training.drop_columns
+                    ]
+                    feature_df = pd.DataFrame(feature_data, columns=feature_cols)
+
+                    fig = shap_plot(
+                        model=model,
+                        features=feature_df,
+                        n_bars=settings.training.shap_n_bars,
+                    )
+
+                    shap_path = tmpdir_path / "shap_chart.png"
+                    fig.savefig(shap_path, bbox_inches="tight", dpi=150)
+                    plt.close(fig)
+
+                    shap_uri = gcs_upload(
+                        client=gcs_client,
+                        bucket_name=settings.vertex_ai.staging_bucket,
+                        gcs_path=settings.vertex_ai.plots_gcs_path,
+                        local_file_path=str(shap_path),
+                        run_time=run_time,
+                    )
+
+                    # Create SHAP artifact
+                    shap_artifact = aiplatform.Artifact.create(
+                        schema_title="system.Artifact",
+                        display_name=f"shap-importance-{run_time}",
+                        description="SHAP feature importance bar plot",
+                        uri=shap_uri,
+                        resource_id=f"shap-chart-{run_time}",
+                    )
+                    artifacts.append(shap_artifact)
+                elif settings.training.generate_shap_plot and not SHAP_AVAILABLE:
+                    logger.warning(
+                        "SHAP plot generation skipped: shap not available "
+                        "(numba incompatible with Python 3.13+)"
+                    )
+
+            # Assign all artifacts to execution
+            execution.assign_output_artifacts(artifacts)
 
         logger.info(
             f"Model and artifacts logged to Vertex AI experiment: "

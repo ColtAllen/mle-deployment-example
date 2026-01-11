@@ -7,7 +7,10 @@
       "Bash(source .venv/bin/activate)",
       "Bash(python -m mypy:*)",
       "Bash(git mv:*)",
-      "Bash(/Users/coltallen/Projects/code-challenge/.venv/bin/pip install:*)"
+      "Bash(/Users/coltallen/Projects/code-challenge/.venv/bin/pip install:*)",
+      "Bash(uv sync:*)",
+      "Bash(uv run:*)",
+      "Bash(uv pip show:*)"
     ]
   }
 }

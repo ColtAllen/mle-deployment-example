@@ -39,6 +39,10 @@ class VertexAIConfig(msgspec.Struct):
     staging_bucket: str
     model_id: str
     experiment_description: str = ""  # Operational - empty default ok
+    # GCS paths for artifact storage
+    model_uri_path: str = "models/latest_uri.txt"
+    model_gcs_path: str = "catboost"
+    plots_gcs_path: str = "plots"
 
 
 class Settings(msgspec.Struct):

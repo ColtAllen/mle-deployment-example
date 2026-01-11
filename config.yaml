@@ -24,8 +24,27 @@ training:
   k_folds_cv: 5
   min_accuracy: 0.55
   min_profit_lift: 5.0
+  generate_shap_plot: true
+  shap_n_bars: 10
+  classification_avg: weighted avg
+  confusion_normalize: all
+  exclude_params:
+  - combinations_ctr
+  - simple_ctr
+  - pool_metainfo_options
+  - class_names
+  metric_payoff:
+    correct_target: 50
+    wrong_target: -50
+    correct_no_target: 0
+    wrong_no_target: -100
 
 catboost:
+  iterations: 1000
+  learning_rate: 0.03
+  depth: 6
+  l2_leaf_reg: 3.0
+  random_seed: 42
   loss_function: MultiClass
   eval_metric: Accuracy
   early_stopping_rounds: 20
@@ -39,6 +58,9 @@ vertex_ai:
   experiment_name: code-challenge-catboost
   staging_bucket: code-challenge-bucket
   model_id: ''
+  model_uri_path: models/latest_uri.txt
+  model_gcs_path: catboost
+  plots_gcs_path: plots
 
 data_etl:
   source_path: raw.parquet
