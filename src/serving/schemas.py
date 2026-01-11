@@ -93,17 +93,6 @@ class HealthResponse(msgspec.Struct):
 
     status: str
     model_loaded: bool
-    model_name: str | None = None
-
-
-class ModelInfoResponse(msgspec.Struct):
-    """Model metadata response."""
-
-    display_name: str
-    resource_name: str
-    version_id: str | None = None
-    create_time: str | None = None
-    labels: dict[str, str] = msgspec.field(default_factory=dict)
 
 
 class ErrorResponse(msgspec.Struct):

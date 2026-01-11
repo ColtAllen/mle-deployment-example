@@ -3,6 +3,7 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
+from catboost import CatBoostClassifier
 from litestar import Litestar, Request, Response
 from litestar.config.cors import CORSConfig
 from litestar.di import Provide
@@ -11,19 +12,23 @@ from loguru import logger
 
 from src.common.config import Settings, load_config
 from src.serving.exceptions import ModelNotFoundError, PredictionError
-from src.serving.predictor import VertexAIPredictor
+from src.serving.predictor import load_model_from_gcs
 from src.serving.routes.health import HealthController
-from src.serving.routes.model_info import ModelInfoController
 from src.serving.routes.predict import PredictController
 
-_predictor: VertexAIPredictor | None = None
+_model: CatBoostClassifier | None = None
 
 
-async def get_predictor() -> VertexAIPredictor:
-    """Dependency provider for predictor."""
-    if _predictor is None:
-        raise RuntimeError("Predictor not initialized")
-    return _predictor
+async def get_model() -> CatBoostClassifier:
+    """Dependency provider for model (raises if not loaded)."""
+    if _model is None:
+        raise ModelNotFoundError("Model not loaded")
+    return _model
+
+
+async def get_model_optional() -> CatBoostClassifier | None:
+    """Dependency provider for model (returns None if not loaded)."""
+    return _model
 
 
 def model_not_found_handler(request: Request, exc: ModelNotFoundError) -> Response:
@@ -51,14 +56,17 @@ def create_app(settings: Settings | None = None) -> Litestar:
     @asynccontextmanager
     async def lifespan(app: Litestar) -> AsyncGenerator[None]:
         """Load model on startup."""
-        global _predictor
+        global _model
         logger.info("Starting application...")
 
-        _predictor = VertexAIPredictor(settings=settings)
+        model_uri = (
+            f"gs://{settings.vertex_ai.staging_bucket}"
+            f"/{settings.vertex_ai.model_gcs_path}/latest/model.cbm"
+        )
 
         try:
-            _predictor.load_model()
-            logger.info(f"Model loaded: {_predictor.model_name}")
+            _model = load_model_from_gcs(model_uri)
+            logger.info("Model loaded successfully")
         except Exception as e:
             logger.warning(f"Could not load model on startup: {e}")
             logger.warning("Application starting without model")
@@ -71,10 +79,12 @@ def create_app(settings: Settings | None = None) -> Litestar:
         route_handlers=[
             HealthController,
             PredictController,
-            ModelInfoController,
         ],
         lifespan=[lifespan],
-        dependencies={"predictor": Provide(get_predictor)},
+        dependencies={
+            "model": Provide(get_model),
+            "model_optional": Provide(get_model_optional),
+        },
         cors_config=CORSConfig(allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]),
         exception_handlers={
             ModelNotFoundError: model_not_found_handler,

@@ -1,8 +1,8 @@
 """Health check endpoints."""
 
+from catboost import CatBoostClassifier
 from litestar import Controller, get
 
-from src.serving.predictor import VertexAIPredictor
 from src.serving.schemas import HealthResponse
 
 
@@ -22,10 +22,10 @@ class HealthController(Controller):
         }
 
     @get("/health")
-    async def health(self, predictor: VertexAIPredictor) -> HealthResponse:
+    async def health(self, model_optional: CatBoostClassifier | None) -> HealthResponse:
         """Health check endpoint."""
+        model_loaded = model_optional is not None
         return HealthResponse(
-            status="healthy" if predictor.is_loaded else "degraded",
-            model_loaded=predictor.is_loaded,
-            model_name=predictor.model_name,
+            status="healthy" if model_loaded else "degraded",
+            model_loaded=model_loaded,
         )

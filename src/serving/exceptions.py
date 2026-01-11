@@ -11,12 +11,9 @@ class PipelineError(Exception):
 
 
 class ModelNotFoundError(PipelineError):
-    """Raised when a model cannot be found in the registry."""
+    """Raised when model is not available."""
 
-    def __init__(self, version: str, details: dict | None = None) -> None:
-        message = f"Model version '{version}' not found in registry"
-        super().__init__(message, details)
-        self.version = version
+    pass
 
 
 class PredictionError(PipelineError):
