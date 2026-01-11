@@ -100,7 +100,7 @@ models:
         description: "Comparison post-campaign feature"
 
   - name: dim_feature_metadata
-    description: "Per-batch statistics for monitored features and target distribution. Used for drift detection and imputation baselines. Set RETRAIN_FLAG=TRUE on a row to establish it as the baseline."
+    description: "Per-batch statistics for monitored features and target distribution. Used for drift detection and imputation baselines. RETRAIN_FLAG is automatically set TRUE for first batch or when drift is detected."
     columns:
       - name: LOAD_TIMESTAMP
         description: "Batch timestamp"
@@ -135,11 +135,20 @@ models:
       - name: target_2_pct
         description: "Percentage of target=2 in this batch"
 
-      - name: unalikeability
-        description: "Coefficient of unalikeability (1 - sum of squared proportions) for target distribution"
+      - name: label_drift
+        description: "Label drift coefficient (Gini impurity: 1 - sum of squared proportions) for target distribution. 0=max imbalance, 0.667=perfectly balanced."
 
       - name: RETRAIN_FLAG
-        description: "TRUE if this batch is the baseline for drift comparison. Set manually after model retraining."
+        description: "TRUE when retraining is needed: first batch (baseline), feature drift detected, out-of-range values, or label drift exceeds threshold."
+
+      - name: feature_drift_detected
+        description: "1 if any monitored feature's Z-score drift exceeds threshold, 0 otherwise"
+
+      - name: range_drift_detected
+        description: "1 if any monitored feature's min/max is outside baseline range, 0 otherwise"
+
+      - name: label_drift_detected
+        description: "1 if target distribution drift exceeds threshold, 0 otherwise"
 
   - name: test_failures_log
     description: "Log of test failures for Cloud Scheduler integration. Query triggers_retrain=TRUE to determine if model retraining is needed."

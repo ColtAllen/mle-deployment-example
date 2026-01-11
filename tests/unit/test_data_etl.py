@@ -161,6 +161,78 @@ class TestBigQueryClient:
             call_args = mock_gbq.to_gbq.call_args
             assert call_args[1]["if_exists"] == "replace"
 
+    def test_check_retraining_flag_returns_true_when_flag_is_true(self):
+        """Return True when RETRAIN_FLAG=TRUE in latest batch."""
+        with patch("google.cloud.bigquery.Client") as mock_bq:
+            mock_client = MagicMock()
+            mock_bq.return_value = mock_client
+
+            # Mock query result with RETRAIN_FLAG=True
+            mock_row = MagicMock()
+            mock_row.RETRAIN_FLAG = True
+            mock_result = MagicMock()
+            mock_result.__iter__ = MagicMock(return_value=iter([mock_row]))
+            mock_query_job = MagicMock()
+            mock_query_job.result.return_value = mock_result
+            mock_client.query.return_value = mock_query_job
+
+            client = BigQueryClient(project_id="test-project", dataset_id="test-dataset")
+            result = client.check_retraining_flag(table_id="dim_feature_metadata")
+
+            assert result is True
+
+    def test_check_retraining_flag_returns_false_when_flag_is_false(self):
+        """Return False when RETRAIN_FLAG=FALSE in latest batch."""
+        with patch("google.cloud.bigquery.Client") as mock_bq:
+            mock_client = MagicMock()
+            mock_bq.return_value = mock_client
+
+            # Mock query result with RETRAIN_FLAG=False
+            mock_row = MagicMock()
+            mock_row.RETRAIN_FLAG = False
+            mock_result = MagicMock()
+            mock_result.__iter__ = MagicMock(return_value=iter([mock_row]))
+            mock_query_job = MagicMock()
+            mock_query_job.result.return_value = mock_result
+            mock_client.query.return_value = mock_query_job
+
+            client = BigQueryClient(project_id="test-project", dataset_id="test-dataset")
+            result = client.check_retraining_flag(table_id="dim_feature_metadata")
+
+            assert result is False
+
+    def test_check_retraining_flag_returns_true_when_table_empty(self):
+        """Return True (proceed with training) when table has no data."""
+        with patch("google.cloud.bigquery.Client") as mock_bq:
+            mock_client = MagicMock()
+            mock_bq.return_value = mock_client
+
+            # Mock empty query result
+            mock_result = MagicMock()
+            mock_result.__iter__ = MagicMock(return_value=iter([]))
+            mock_query_job = MagicMock()
+            mock_query_job.result.return_value = mock_result
+            mock_client.query.return_value = mock_query_job
+
+            client = BigQueryClient(project_id="test-project", dataset_id="test-dataset")
+            result = client.check_retraining_flag(table_id="dim_feature_metadata")
+
+            assert result is True
+
+    def test_check_retraining_flag_returns_true_on_query_error(self):
+        """Return True (proceed with training) on query failure."""
+        with patch("google.cloud.bigquery.Client") as mock_bq:
+            mock_client = MagicMock()
+            mock_bq.return_value = mock_client
+
+            # Mock query exception
+            mock_client.query.side_effect = Exception("Query failed")
+
+            client = BigQueryClient(project_id="test-project", dataset_id="test-dataset")
+            result = client.check_retraining_flag(table_id="dim_feature_metadata")
+
+            assert result is True
+
 
 @pytest.mark.unit
 class TestDataGeneration:

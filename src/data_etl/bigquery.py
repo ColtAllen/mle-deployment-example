@@ -122,3 +122,44 @@ class BigQueryClient:
             if_exists=if_exists,
         )
         logger.info(f"Inserted {len(df_copy)} rows to {table_id}")
+
+    def check_retraining_flag(self, *, table_id: str) -> bool:
+        """Check if retraining is needed for the latest batch.
+
+        Queries the metadata table for RETRAIN_FLAG on the most recent batch.
+        Returns True if retraining is needed (RETRAIN_FLAG=TRUE, empty table,
+        or query error).
+
+        Args:
+            table_id: Metadata table containing RETRAIN_FLAG column
+                      (from config.yaml, not user input)
+
+        Returns:
+            True if RETRAIN_FLAG=TRUE for latest batch or on error,
+            False if RETRAIN_FLAG=FALSE
+        """
+        # table_id comes from trusted config.yaml, not user input
+        full_table_id = f"{self._project_id}.{self._dataset_id}.{table_id}"
+
+        query = f"""
+            SELECT RETRAIN_FLAG
+            FROM `{full_table_id}`
+            WHERE LOAD_TIMESTAMP = (
+                SELECT MAX(LOAD_TIMESTAMP)
+                FROM `{full_table_id}`
+            )
+            LIMIT 1
+        """  # nosec B608 - table_id from trusted config, not user input
+
+        try:
+            result = self._client.query(query).result()
+            row = next(iter(result), None)
+            if row is None:
+                logger.warning(f"No data in {table_id}, proceeding with training")
+                return True
+            flag = bool(row.RETRAIN_FLAG)
+            logger.info(f"Retraining flag from {table_id}: {flag}")
+            return flag
+        except Exception as e:
+            logger.error(f"Error checking retraining flag: {e}")
+            return True  # Default to training on error

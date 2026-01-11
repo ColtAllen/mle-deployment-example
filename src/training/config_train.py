@@ -60,3 +60,6 @@ class TrainingConfig(msgspec.Struct):
     metric_payoff: dict[str, int]
     classification_avg: str = "weighted avg"
     confusion_normalize: str = "all"
+
+    # Retraining check
+    metadata_table_id: str = "dim_feature_metadata"

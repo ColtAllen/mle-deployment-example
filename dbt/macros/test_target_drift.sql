@@ -1,15 +1,15 @@
 {% macro test_target_drift(model, threshold=None) %}
 /*
-    Custom test macro for target distribution drift using coefficient of unalikeability.
+    Custom test macro for target distribution drift using label_drift coefficient.
 
-    Compares the unalikeability coefficient of the current batch against the baseline
+    Compares the label_drift coefficient of the current batch against the baseline
     from dim_feature_metadata where RETRAIN_FLAG = TRUE.
 
-    Unalikeability (Gini impurity) = 1 - SUM(p^2) where p is proportion of each class.
+    Label drift (Gini impurity) = 1 - SUM(p^2) where p is proportion of each class.
     - For balanced 3-class: 1 - 3*(1/3)^2 = 0.67
     - For skewed (90%, 5%, 5%): 1 - (0.81 + 0.0025 + 0.0025) = 0.185
 
-    Drift is detected if: |current_unalikeability - baseline_unalikeability| > threshold
+    Drift is detected if: |current_label_drift - baseline_label_drift| > threshold
 
     Parameters:
     - model: The model to test (should have 'target' column)
@@ -18,11 +18,11 @@
     Returns rows if drift is detected (test fails if any rows returned).
 */
 
-{% set drift_threshold = threshold if threshold is not none else var('unalikeability_threshold', 0.1) %}
+{% set drift_threshold = threshold if threshold is not none else var('label_drift_threshold', 0.1) %}
 
 WITH baseline AS (
     SELECT
-        unalikeability AS baseline_unalikeability,
+        label_drift AS baseline_label_drift,
         target_0_pct AS baseline_target_0_pct,
         target_1_pct AS baseline_target_1_pct,
         target_2_pct AS baseline_target_2_pct,
@@ -44,7 +44,7 @@ current_batch AS (
     GROUP BY LOAD_TIMESTAMP
 ),
 
-current_unalikeability AS (
+current_label_drift AS (
     SELECT
         LOAD_TIMESTAMP,
         target_0_pct,
@@ -54,19 +54,19 @@ current_unalikeability AS (
             POWER(target_0_pct, 2) +
             POWER(target_1_pct, 2) +
             POWER(target_2_pct, 2)
-        ) AS current_unalikeability
+        ) AS current_label_drift
     FROM current_batch
 ),
 
 drift_check AS (
     SELECT
         c.LOAD_TIMESTAMP,
-        c.current_unalikeability,
-        b.baseline_unalikeability,
-        ABS(c.current_unalikeability - b.baseline_unalikeability) AS unalikeability_diff,
+        c.current_label_drift,
+        b.baseline_label_drift,
+        ABS(c.current_label_drift - b.baseline_label_drift) AS label_drift_diff,
         {{ drift_threshold }} AS threshold,
         CASE
-            WHEN ABS(c.current_unalikeability - b.baseline_unalikeability) > {{ drift_threshold }} THEN TRUE
+            WHEN ABS(c.current_label_drift - b.baseline_label_drift) > {{ drift_threshold }} THEN TRUE
             ELSE FALSE
         END AS drift_detected,
         c.target_0_pct AS current_target_0_pct,
@@ -75,23 +75,23 @@ drift_check AS (
         b.baseline_target_0_pct,
         b.baseline_target_1_pct,
         b.baseline_target_2_pct
-    FROM current_unalikeability c
+    FROM current_label_drift c
     CROSS JOIN baseline b
 )
 
 SELECT
     'target' AS feature_name,
     LOAD_TIMESTAMP,
-    current_unalikeability,
-    baseline_unalikeability,
-    unalikeability_diff,
+    current_label_drift,
+    baseline_label_drift,
+    label_drift_diff,
     threshold,
-    'Target distribution drift detected: unalikeability changed from ' ||
-        CAST(ROUND(baseline_unalikeability, 4) AS STRING) ||
+    'Target distribution drift detected: label_drift changed from ' ||
+        CAST(ROUND(baseline_label_drift, 4) AS STRING) ||
         ' to ' ||
-        CAST(ROUND(current_unalikeability, 4) AS STRING) ||
+        CAST(ROUND(current_label_drift, 4) AS STRING) ||
         ' (diff: ' ||
-        CAST(ROUND(unalikeability_diff, 4) AS STRING) ||
+        CAST(ROUND(label_drift_diff, 4) AS STRING) ||
         ')' AS failure_reason,
     current_target_0_pct,
     current_target_1_pct,

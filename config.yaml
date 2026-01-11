@@ -35,6 +35,7 @@ training:
     wrong_target: 50
     correct_no_target: 0
     wrong_no_target: -50
+  metadata_table_id: dim_feature_metadata
 
 catboost:
   loss_function: MultiClass
