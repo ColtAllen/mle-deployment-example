@@ -9,6 +9,7 @@ from catboost import CatBoost
 from loguru import logger
 
 from src.common import GCSClient
+from src.common.config import load_config
 from src.serving.exceptions import PredictionError
 from src.serving.schemas import get_pre_campaign_features
 
@@ -66,6 +67,12 @@ def predict(
 
         df = pd.DataFrame(features_list)
         df = df[list(get_pre_campaign_features())]
+
+        # Convert categorical features to int (CatBoost requires int or str, not float)
+        cat_features = load_config().training.categorical_features
+        for col in cat_features:
+            if col in df.columns:
+                df[col] = df[col].astype(int)
 
         predictions = (
             model.predict(df, prediction_type=prediction_type).flatten().astype(int).tolist()

@@ -1,6 +1,6 @@
 """Health check endpoints."""
 
-from catboost import CatBoostClassifier
+from catboost import CatBoost
 from litestar import Controller, get
 
 from src.serving.schemas import HealthResponse
@@ -26,7 +26,7 @@ class HealthController(Controller):
         }
 
     @get("/health")
-    async def health(self, model_optional: CatBoostClassifier | None) -> HealthResponse:
+    async def health(self, model_optional: CatBoost | None) -> HealthResponse:
         """Health check endpoint.
 
         Args:

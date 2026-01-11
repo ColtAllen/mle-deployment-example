@@ -1,6 +1,6 @@
 """Prediction endpoints."""
 
-from catboost import CatBoostClassifier
+from catboost import CatBoost
 from litestar import Controller, get, post
 from litestar.exceptions import ClientException
 
@@ -22,7 +22,7 @@ class PredictController(Controller):
     @post("/batch")
     async def predict_batch(
         self,
-        model: CatBoostClassifier,
+        model: CatBoost,
         data: BatchPredictionRequest,
     ) -> BatchPredictionResponse:
         """Make batch predictions for multiple samples.
@@ -54,7 +54,7 @@ class PredictController(Controller):
         )
 
     @get("/demo")
-    async def predict_demo(self, model: CatBoostClassifier) -> PredictionResponse:
+    async def predict_demo(self, model: CatBoost) -> PredictionResponse:
         """Demo prediction using static sample data.
 
         Args:
@@ -70,3 +70,12 @@ class PredictController(Controller):
         result = results[0]
 
         return PredictionResponse.from_prediction(prediction=result["prediction"])
+
+    @get("/example-request")
+    async def example_request(self) -> dict[str, list[dict[str, float]]]:
+        """Return example request body for /predict/batch endpoint.
+
+        Returns:
+            Example BatchPredictionRequest format with demo features.
+        """
+        return {"predictions": [get_demo_features()]}

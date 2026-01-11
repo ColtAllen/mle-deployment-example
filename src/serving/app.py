@@ -3,7 +3,7 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from catboost import CatBoostClassifier
+from catboost import CatBoost
 from litestar import Litestar, Request, Response
 from litestar.config.cors import CORSConfig
 from litestar.di import Provide
@@ -19,17 +19,17 @@ from src.serving.routes.predict import PredictController
 
 __all__ = ["app", "create_app"]
 
-_model: CatBoostClassifier | None = None
+_model: CatBoost | None = None
 
 
-async def get_model() -> CatBoostClassifier:
+async def get_model() -> CatBoost:
     """Dependency provider for model (raises if not loaded)."""
     if _model is None:
         raise HTTPException(status_code=HTTP_503_SERVICE_UNAVAILABLE, detail="Model not loaded")
     return _model
 
 
-async def get_model_optional() -> CatBoostClassifier | None:
+async def get_model_optional() -> CatBoost | None:
     """Dependency provider for model (returns None if not loaded)."""
     return _model
 
