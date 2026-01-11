@@ -31,7 +31,7 @@ class TestTrainingMain:
         }
         mock.training.classification_avg = "weighted avg"
         mock.training.confusion_normalize = "all"
-        mock.training.exclude_params = ["combinations_ctr"]
+        mock.training.coerce_params = ["combinations_ctr"]
         mock.catboost.to_dict.return_value = {
             "iterations": 10,
             "loss_function": "MultiClass",
@@ -54,6 +54,7 @@ class TestTrainingMain:
             "iterations": 10,
             "loss_function": "MultiClass",
             "class_names": [0, 1, 2],
+            "combinations_ctr": ["Default"],
         }
         return mock
 

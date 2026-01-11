@@ -26,7 +26,7 @@ training:
   k_folds_cv: 3
   classification_avg: weighted avg
   confusion_normalize: all
-  exclude_params:
+  coerce_params:
   - combinations_ctr
   - simple_ctr
   - pool_metainfo_options
@@ -42,6 +42,7 @@ catboost:
   eval_metric: Accuracy
   early_stopping_rounds: 5
   langevin: false
+  auto_class_weights: Balanced
   random_seed: 42
   verbose: false
   allow_writing_files: false

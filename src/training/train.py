@@ -224,7 +224,9 @@ def kfold_cv(
 
     # Extract median iteration count across folds as a parameter for final model
     n_trees_per_fold = [model.tree_count_ for model in models]
-    med_iterations = int(np.floor(np.median(n_trees_per_fold)))
+    # Subtract number of early stopping rounds to get the iteration when metrics stopped improving
+    early_stopping: int = config.get("early_stopping_rounds", 0)
+    med_iterations = int(np.floor(np.median(n_trees_per_fold))) - early_stopping
 
     logger.info(f"CV iterations per fold: {n_trees_per_fold}")
     logger.info(f"Averaged optimal iterations: {med_iterations}")
@@ -299,22 +301,22 @@ def gcs_upload(
 def extract_model_params(
     *,
     model: CatBoost,
-    exclude_params: list[str],
+    coerce_params: list[str],
 ) -> tuple[dict[str, Any], list[str]]:
     """Extract loggable parameters from CatBoost model.
 
     Args:
         model: Trained CatBoost model
-        exclude_params: List of parameter names to exclude from logging
+        coerce_params: List of parameter names to convert into strings for logging
 
     Returns:
         Tuple of (params dict, labels list as strings)
     """
     params = model.get_all_params()
 
-    # Remove parameters that cannot be logged to VertexAI
-    for param in exclude_params:
-        params.pop(param, None)
+    # params must be type float, int, or str for VertexAI logging
+    for key in coerce_params:
+        params[key] = str(params.get(key, []))  # handle missing keys
 
     # Extract class labels
     class_names = model.get_all_params().get("class_names")

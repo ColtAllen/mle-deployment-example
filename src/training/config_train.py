@@ -17,6 +17,7 @@ class CatBoostConfig(msgspec.Struct):
     eval_metric: str
     early_stopping_rounds: int
     langevin: bool
+    auto_class_weights: str | None
     # Operational - sensible defaults
     random_seed: int | None = None
     verbose: bool = False
@@ -31,6 +32,7 @@ class CatBoostConfig(msgspec.Struct):
             "eval_metric": self.eval_metric,
             "early_stopping_rounds": self.early_stopping_rounds,
             "langevin": self.langevin,
+            "auto_class_weights": self.auto_class_weights,
             "random_seed": self.random_seed,
             "verbose": self.verbose,
             "allow_writing_files": self.allow_writing_files,
@@ -54,7 +56,7 @@ class TrainingConfig(msgspec.Struct):
     k_folds_cv: int
 
     # Metric parameters
-    exclude_params: list[str]
+    coerce_params: list[str]
     metric_payoff: dict[str, int]
     classification_avg: str = "weighted avg"
     confusion_normalize: str = "all"

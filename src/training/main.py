@@ -119,7 +119,7 @@ def main() -> int:
     # Extract model params for logging
     params, labels = extract_model_params(
         model=model,
-        exclude_params=settings.training.exclude_params,
+        coerce_params=settings.training.coerce_params,
     )
     params["training_rows"] = len(features)
 

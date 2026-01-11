@@ -24,11 +24,12 @@ training:
   k_folds_cv: 5
   classification_avg: weighted avg
   confusion_normalize: all
-  exclude_params:
+  coerce_params:
   - combinations_ctr
   - simple_ctr
   - pool_metainfo_options
   - class_names
+  - class_weights
   metric_payoff:
     correct_target: 100
     wrong_target: 50
@@ -40,6 +41,7 @@ catboost:
   eval_metric: Accuracy
   early_stopping_rounds: 20
   langevin: true
+  auto_class_weights:
   random_seed:
   verbose: false
   allow_writing_files: false

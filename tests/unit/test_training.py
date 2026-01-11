@@ -32,6 +32,7 @@ class TestCatBoostConfig:
             eval_metric="Accuracy",
             early_stopping_rounds=20,
             langevin=True,
+            auto_class_weights="Balanced",
             random_seed=42,
         )
         params = config.to_dict()
@@ -40,6 +41,7 @@ class TestCatBoostConfig:
         assert params["eval_metric"] == "Accuracy"
         assert params["early_stopping_rounds"] == 20
         assert params["langevin"] is True
+        assert params["auto_class_weights"] == "Balanced"
         assert params["random_seed"] == 42
 
     def test_defaults(self):
@@ -49,6 +51,7 @@ class TestCatBoostConfig:
             eval_metric="Accuracy",
             early_stopping_rounds=20,
             langevin=False,
+            auto_class_weights=None,
         )
 
         assert config.random_seed is None
@@ -56,6 +59,7 @@ class TestCatBoostConfig:
         assert config.allow_writing_files is False
         assert config.task_type == "CPU"
         assert config.thread_count is None
+        assert config.auto_class_weights is None
 
 
 @pytest.mark.unit
@@ -69,7 +73,7 @@ class TestTrainingConfig:
             categorical_features=["c_5"],
             drop_columns=["ID"],
             k_folds_cv=5,
-            exclude_params=["class_names"],
+            coerce_params=["class_names"],
             metric_payoff={
                 "correct_target": 100,
                 "wrong_target": -50,
@@ -293,6 +297,7 @@ class TestKfoldCV:
         model_config = {
             "iterations": 10,
             "loss_function": "MultiClass",
+            "early_stopping_rounds": 5,
             "random_seed": 42,
             "verbose": False,
             "allow_writing_files": False,
@@ -370,24 +375,27 @@ class TestGcsUpload:
 class TestExtractModelParams:
     """Tests for extract_model_params function."""
 
-    def test_exclude_params(self):
-        """Exclude specified parameters."""
+    def test_coerce_params(self):
+        """Coerce specified parameters to strings for VertexAI logging."""
         mock_model = MagicMock()
         # Use side_effect to return a fresh dict each call (function modifies it)
         mock_model.get_all_params.side_effect = lambda: {
             "iterations": 100,
             "loss_function": "MultiClass",
             "class_names": [0, 1, 2],
-            "combinations_ctr": "some_value",
+            "combinations_ctr": ["some", "value"],
         }
 
         params, labels = extract_model_params(
-            model=mock_model, exclude_params=["combinations_ctr", "class_names"]
+            model=mock_model, coerce_params=["combinations_ctr", "class_names"]
         )
 
         assert "iterations" in params
-        assert "combinations_ctr" not in params
-        # class_names excluded but labels extracted separately
+        assert params["iterations"] == 100
+        # coerce_params converts list values to strings
+        assert params["combinations_ctr"] == "['some', 'value']"
+        assert params["class_names"] == "[0, 1, 2]"
+        # labels extracted separately from class_names
         assert labels == ["0", "1", "2"]
 
 
