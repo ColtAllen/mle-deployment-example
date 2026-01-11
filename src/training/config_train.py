@@ -47,28 +47,14 @@ class TrainingConfig(msgspec.Struct):
     New fields have sensible defaults for backward compatibility.
     """
 
-    # Mandatory fields
+    # Model training fields
     target_classes: dict[int, str]
     categorical_features: list[str]
     drop_columns: list[str]
     k_folds_cv: int
 
-    # Vertex AI logging configuration (with defaults)
+    # Metric parameters
+    exclude_params: list[str]
+    metric_payoff: dict[str, int]
     classification_avg: str = "weighted avg"
     confusion_normalize: str = "all"
-    exclude_params: list[str] = msgspec.field(
-        default_factory=lambda: [
-            "combinations_ctr",
-            "simple_ctr",
-            "pool_metainfo_options",
-            "class_names",
-        ]
-    )
-    metric_payoff: dict[str, int] = msgspec.field(
-        default_factory=lambda: {
-            "correct_target": 100,
-            "wrong_target": -50,
-            "correct_no_target": 0,
-            "wrong_no_target": -100,
-        }
-    )

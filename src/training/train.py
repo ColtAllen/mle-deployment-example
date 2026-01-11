@@ -81,13 +81,29 @@ def calculate_business_metrics(
 
     model_profit = profit.sum()
 
-    # Baseline: uniform random (1/3 each class)
+    # Baseline: random uniform sampling (1/3 probability for each class)
+    rng = np.random.default_rng()
+    random_vals = rng.uniform(0, 1, size=len(y_true))
+    random_preds = np.where(random_vals < 1 / 3, 0, np.where(random_vals < 2 / 3, 1, 2))
+
+    # Apply same payoff logic to random predictions
+    random_correct_mask = y_true == random_preds
     baseline_per_sample = np.where(
         neither_mask,
-        (1 / 3) * metric_payoff["correct_no_target"] + (2 / 3) * metric_payoff["wrong_no_target"],
-        (1 / 3) * metric_payoff["correct_target"]
-        + (1 / 3) * metric_payoff["correct_no_target"]
-        + (1 / 3) * metric_payoff["wrong_target"],
+        np.where(
+            random_preds == 0,
+            metric_payoff["correct_no_target"],
+            metric_payoff["wrong_no_target"],
+        ),
+        np.where(
+            random_correct_mask,
+            metric_payoff["correct_target"],
+            np.where(
+                random_preds == 0,
+                metric_payoff["correct_no_target"],
+                metric_payoff["wrong_target"],
+            ),
+        ),
     )
     baseline_profit = baseline_per_sample.sum()
 

@@ -69,6 +69,13 @@ class TestTrainingConfig:
             categorical_features=["c_5"],
             drop_columns=["ID"],
             k_folds_cv=5,
+            exclude_params=["class_names"],
+            metric_payoff={
+                "correct_target": 100,
+                "wrong_target": -50,
+                "correct_no_target": 0,
+                "wrong_no_target": -100,
+            },
         )
 
         assert config.classification_avg == "weighted avg"
