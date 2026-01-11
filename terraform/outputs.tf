@@ -22,35 +22,15 @@ output "api_service_account" {
 }
 
 # Storage Outputs
-output "models_bucket" {
-  description = "GCS bucket for model storage"
-  value       = google_storage_bucket.models.name
-}
-
-output "data_bucket" {
-  description = "GCS bucket for data"
-  value       = google_storage_bucket.data.name
-}
-
-output "reports_bucket" {
-  description = "GCS bucket for monitoring reports"
-  value       = google_storage_bucket.reports.name
+output "gcs_bucket" {
+  description = "GCS bucket for all pipeline data"
+  value       = google_storage_bucket.main.name
 }
 
 # BigQuery Outputs
-output "bigquery_raw_dataset" {
-  description = "BigQuery raw dataset"
-  value       = google_bigquery_dataset.raw.dataset_id
-}
-
-output "bigquery_staging_dataset" {
-  description = "BigQuery staging dataset"
-  value       = google_bigquery_dataset.staging.dataset_id
-}
-
-output "bigquery_marts_dataset" {
-  description = "BigQuery marts dataset"
-  value       = google_bigquery_dataset.marts.dataset_id
+output "bigquery_dataset" {
+  description = "BigQuery dataset"
+  value       = google_bigquery_dataset.main.dataset_id
 }
 
 # Artifact Registry
@@ -68,4 +48,15 @@ output "training_job_name" {
 output "data_sim_job_name" {
   description = "Cloud Run data simulation job name"
   value       = google_cloud_run_v2_job.data_sim.name
+}
+
+# Service Accounts
+output "training_service_account" {
+  description = "Service account email for training job"
+  value       = google_service_account.training.email
+}
+
+output "data_sim_service_account" {
+  description = "Service account email for data simulation job"
+  value       = google_service_account.data_sim.email
 }

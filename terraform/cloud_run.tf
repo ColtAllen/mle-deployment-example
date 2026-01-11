@@ -6,6 +6,26 @@ resource "google_artifact_registry_repository" "main" {
   repository_id = local.project_name
   description   = "Docker images for ${local.project_name}"
   format        = "DOCKER"
+  mode          = "STANDARD_REPOSITORY"
+
+  # Cleanup old untagged images after 7 days
+  cleanup_policies {
+    id     = "delete-untagged"
+    action = "DELETE"
+    condition {
+      tag_state  = "UNTAGGED"
+      older_than = "604800s" # 7 days
+    }
+  }
+
+  # Keep only last 5 versions of tagged images
+  cleanup_policies {
+    id     = "keep-recent-versions"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 5
+    }
+  }
 
   labels = local.common_labels
 
@@ -160,15 +180,10 @@ resource "google_cloud_run_v2_job" "data_sim" {
 
   template {
     template {
-      service_account = google_service_account.training.email
+      service_account = google_service_account.data_sim.email
 
       containers {
         image = var.data_sim_image != "" ? var.data_sim_image : "gcr.io/cloudrun/placeholder"
-
-        args = [
-          "--n-samples", "100",
-          "--corruption-rate", "0.30",
-        ]
 
         env {
           name  = "GCP_PROJECT"
@@ -178,6 +193,11 @@ resource "google_cloud_run_v2_job" "data_sim" {
         env {
           name  = "GCP_REGION"
           value = var.region
+        }
+
+        env {
+          name  = "TRAINING_JOB_NAME"
+          value = google_cloud_run_v2_job.training.name
         }
 
         resources {

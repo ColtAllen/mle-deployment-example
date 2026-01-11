@@ -49,9 +49,9 @@ variable "training_image" {
 }
 
 variable "training_schedule" {
-  description = "Cron schedule for training job (empty to disable)"
+  description = "Cron schedule for training job (empty to disable - training triggered by data job)"
   type        = string
-  default     = "0 2 * * 0" # Weekly on Sunday at 2 AM
+  default     = ""
 }
 
 # Data Simulation Job Configuration
