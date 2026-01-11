@@ -95,7 +95,7 @@ def main() -> int:
     )
 
     # Run predictions
-    y_pred = model.predict(pool).flatten().astype(int)
+    y_pred = model.predict(pool, prediction_type="Class").flatten().astype(int)
     y_true = target.to_numpy()
 
     # Calculate business metrics

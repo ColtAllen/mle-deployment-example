@@ -44,7 +44,7 @@ catboost:
   verbose: false
   allow_writing_files: false
   task_type: CPU
-  thread_count: -1
+  thread_count:
 
 vertex_ai:
   experiment_name: code-challenge-catboost

@@ -55,7 +55,7 @@ class TestCatBoostConfig:
         assert config.verbose is False
         assert config.allow_writing_files is False
         assert config.task_type == "CPU"
-        assert config.thread_count == -1
+        assert config.thread_count is None
 
 
 @pytest.mark.unit

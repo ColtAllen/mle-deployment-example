@@ -22,11 +22,11 @@ class CatBoostConfig(msgspec.Struct):
     verbose: bool = False
     allow_writing_files: bool = False
     task_type: str = "CPU"
-    thread_count: int = -1
+    thread_count: int | None = None
 
     def to_dict(self) -> dict:
-        """Convert to CatBoost parameter dict."""
-        return {
+        """Convert to CatBoost parameter dict, excluding None values."""
+        params = {
             "loss_function": self.loss_function,
             "eval_metric": self.eval_metric,
             "early_stopping_rounds": self.early_stopping_rounds,
@@ -37,6 +37,7 @@ class CatBoostConfig(msgspec.Struct):
             "task_type": self.task_type,
             "thread_count": self.thread_count,
         }
+        return {k: v for k, v in params.items() if v is not None}
 
 
 class TrainingConfig(msgspec.Struct):
