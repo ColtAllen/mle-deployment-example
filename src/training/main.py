@@ -5,8 +5,6 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-import matplotlib.pyplot as plt
-import pandas as pd
 from google.cloud import aiplatform
 from loguru import logger
 
@@ -16,7 +14,6 @@ from src.common.config import load_config
 from src.data_etl import BigQueryClient
 from src.training.cli_train import parse_args
 from src.training.train import (
-    # SHAP_AVAILABLE,
     calculate_profit_metrics,
     extract_model_metrics,
     extract_model_params,
@@ -25,7 +22,6 @@ from src.training.train import (
     kfold_cv,
     load_training_data,
     preprocess_training_data,
-    shap_plot,
     write_model_uri,
 )
 
@@ -80,7 +76,6 @@ def main() -> int:
         drop_columns=settings.training.drop_columns,
     )
 
-    # TODO: is this redundant?
     model_config = settings.catboost.to_dict()
 
     # K-fold Cross-Validation. Return median number of iterations as a training stop point for final model
@@ -178,52 +173,6 @@ def main() -> int:
                     uri_path=settings.vertex_ai.model_uri_path,
                     model_uri=model_uri,
                 )
-
-                # TODO: Remove this if block if SHAP_AVAILABLE is a non-issue
-                # Generate and upload SHAP plot if enabled
-                if settings.training.generate_shap_plot:  # and SHAP_AVAILABLE:
-                    logger.info("Generating SHAP feature importance plot...")
-
-                    # Get feature data as DataFrame for SHAP
-                    feature_data = pool.get_features()
-                    feature_cols = [
-                        c for c in features.columns if c not in settings.training.drop_columns
-                    ]
-                    feature_df = pd.DataFrame(feature_data, columns=feature_cols)
-
-                    # Plot feature importance to tempdir and save to GCS
-                    fig = shap_plot(
-                        model=model,
-                        features=feature_df,
-                        n_bars=settings.training.shap_n_bars,
-                    )
-
-                    shap_path = tmpdir_path / "shap_chart.png"
-                    fig.savefig(shap_path, bbox_inches="tight", dpi=150)
-                    plt.close(fig)
-
-                    #
-                    shap_uri = gcs_upload(
-                        gcs_client=gcs_client,
-                        gcs_path=settings.vertex_ai.plots_gcs_path,
-                        local_file_path=str(shap_path),
-                        run_time=run_time,
-                    )
-
-                    # Create SHAP artifact URI
-                    shap_artifact = aiplatform.Artifact.create(
-                        schema_title="system.Artifact",
-                        display_name=f"shap-importance-{run_time}",
-                        description="SHAP feature importance bar plot",
-                        uri=shap_uri,
-                        resource_id=f"shap-chart-{run_time}",
-                    )
-                    artifacts.append(shap_artifact)
-                elif settings.training.generate_shap_plot:  # and not SHAP_AVAILABLE:
-                    logger.warning(
-                        "SHAP plot generation skipped: shap not available "
-                        "(numba incompatible with Python 3.13+)"
-                    )
 
             # Assign all artifacts to VertexAI run
             execution.assign_output_artifacts(artifacts)

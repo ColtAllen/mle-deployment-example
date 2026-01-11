@@ -1,4 +1,4 @@
-"""Unit tests for training module."""
+"""Tests for src/training modules."""
 
 from unittest.mock import MagicMock
 
@@ -7,167 +7,282 @@ import pandas as pd
 import pytest
 from catboost import Pool
 
-from src.serving.constants import CATEGORICAL_FEATURES, PRE_CAMPAIGN_FEATURES
 from src.training.config_train import CatBoostConfig, TrainingConfig
 from src.training.train import (
+    calculate_profit_metrics,
+    extract_model_metrics,
+    extract_model_params,
     fit_model,
-    k_fold_cross_validation,
+    gcs_upload,
+    kfold_cv,
     load_training_data,
     preprocess_training_data,
+    write_model_uri,
 )
 
 
+@pytest.mark.unit
 class TestCatBoostConfig:
     """Tests for CatBoostConfig msgspec Struct."""
 
-    def test_default_config(self) -> None:
-        """Test default configuration values."""
-        config = CatBoostConfig()
-        assert config.iterations == 500
-        assert config.loss_function == "MultiClass"
-        assert config.eval_metric == "Accuracy"
-        assert config.random_seed == 42
-
-    def test_to_dict(self) -> None:
-        """Test conversion to dict."""
-        config = CatBoostConfig(iterations=100, learning_rate=0.1)
+    def test_to_dict(self):
+        """Convert config to CatBoost parameter dict."""
+        config = CatBoostConfig(
+            loss_function="MultiClass",
+            eval_metric="Accuracy",
+            early_stopping_rounds=20,
+            langevin=True,
+            random_seed=42,
+        )
         params = config.to_dict()
 
-        assert params["iterations"] == 100
-        assert params["learning_rate"] == 0.1
-        assert "loss_function" in params
+        assert params["loss_function"] == "MultiClass"
+        assert params["eval_metric"] == "Accuracy"
+        assert params["early_stopping_rounds"] == 20
+        assert params["langevin"] is True
+        assert params["random_seed"] == 42
 
-    def test_custom_values(self) -> None:
-        """Test creating config with custom values."""
+    def test_defaults(self):
+        """Verify default values."""
         config = CatBoostConfig(
-            iterations=200,
-            learning_rate=0.05,
-            depth=8,
-            early_stopping_rounds=25,
+            loss_function="MultiClass",
+            eval_metric="Accuracy",
+            early_stopping_rounds=20,
+            langevin=False,
         )
-        assert config.iterations == 200
-        assert config.learning_rate == 0.05
-        assert config.depth == 8
-        assert config.early_stopping_rounds == 25
+
+        assert config.random_seed is None
+        assert config.verbose is False
+        assert config.allow_writing_files is False
+        assert config.task_type == "CPU"
+        assert config.thread_count == -1
 
 
+@pytest.mark.unit
 class TestTrainingConfig:
     """Tests for TrainingConfig msgspec Struct."""
 
-    def test_default_config(self) -> None:
-        """Test default configuration values."""
-        config = TrainingConfig()
-        assert config.test_size == 0.20
-        assert config.random_state == 38
-        assert len(config.categorical_features) == 5
-        assert config.cv_folds == 5
+    def test_defaults(self):
+        """Verify default values."""
+        config = TrainingConfig(
+            target_classes={0: "a", 1: "b", 2: "c"},
+            categorical_features=["c_5"],
+            drop_columns=["ID"],
+            k_folds_cv=5,
+        )
 
-    def test_categorical_features_default(self) -> None:
-        """Test default categorical features list."""
-        config = TrainingConfig()
-        expected = ["c_5", "c_6", "c_7", "c_8", "c_24"]
-        assert config.categorical_features == expected
+        assert config.classification_avg == "weighted avg"
+        assert config.confusion_normalize == "all"
 
 
+@pytest.mark.unit
+class TestCalculateProfitMetrics:
+    """Tests for calculate_profit_metrics function."""
+
+    def test_perfect_predictions(self):
+        """All correct predictions yields positive profit."""
+        y_true = np.array([0, 1, 2, 1, 2])
+        y_pred = np.array([0, 1, 2, 1, 2])  # All correct
+        payoff = {
+            "correct_target": 50,
+            "wrong_target": -50,
+            "correct_no_target": 0,
+            "wrong_no_target": -100,
+        }
+
+        metrics = calculate_profit_metrics(y_true=y_true, y_pred=y_pred, metric_payoff=payoff)
+
+        assert metrics["model_profit"] > 0
+        assert metrics["targeting_accuracy"] == 1.0
+
+    def test_all_wrong_predictions(self):
+        """All wrong predictions yields negative profit."""
+        y_true = np.array([0, 1, 2])
+        y_pred = np.array([1, 2, 0])  # All wrong
+        payoff = {
+            "correct_target": 50,
+            "wrong_target": -50,
+            "correct_no_target": 0,
+            "wrong_no_target": -100,
+        }
+
+        metrics = calculate_profit_metrics(y_true=y_true, y_pred=y_pred, metric_payoff=payoff)
+
+        assert metrics["model_profit"] < 0
+        assert metrics["targeting_accuracy"] == 0.0
+
+    @pytest.mark.parametrize(
+        "y_true,y_pred,expected_positive",
+        [
+            ([0, 1, 2], [0, 1, 2], True),  # All correct
+            ([0, 1, 2], [2, 0, 1], False),  # All wrong
+        ],
+    )
+    def test_profit_sign(self, y_true, y_pred, expected_positive):
+        """Test profit sign based on prediction quality."""
+        payoff = {
+            "correct_target": 50,
+            "wrong_target": -50,
+            "correct_no_target": 0,
+            "wrong_no_target": -100,
+        }
+
+        metrics = calculate_profit_metrics(
+            y_true=np.array(y_true), y_pred=np.array(y_pred), metric_payoff=payoff
+        )
+
+        if expected_positive:
+            assert metrics["model_profit"] >= 0
+        else:
+            assert metrics["model_profit"] < 0
+
+    def test_profit_lift_calculation(self):
+        """Profit lift is ratio of model to baseline."""
+        # Include class 0 so baseline profit is non-zero
+        y_true = np.array([0, 0, 1, 1, 2, 2])
+        y_pred = np.array([0, 0, 1, 1, 2, 2])  # Perfect
+        payoff = {
+            "correct_target": 50,
+            "wrong_target": -50,
+            "correct_no_target": 0,
+            "wrong_no_target": -100,
+        }
+
+        metrics = calculate_profit_metrics(y_true=y_true, y_pred=y_pred, metric_payoff=payoff)
+
+        assert "profit_lift" in metrics
+        assert "baseline_profit" in metrics
+        # Perfect predictions should outperform random baseline
+        # Note: baseline can be negative (random guessing with neither class gets -100 penalties)
+        assert metrics["model_profit"] > metrics["baseline_profit"]
+
+    def test_targeting_accuracy(self):
+        """Targeting accuracy only considers non-zero classes."""
+        y_true = np.array([0, 0, 1, 2])  # 2 neither, 2 profitable
+        y_pred = np.array([0, 0, 1, 1])  # neither correct, 1 target correct, 1 wrong
+        payoff = {
+            "correct_target": 50,
+            "wrong_target": -50,
+            "correct_no_target": 0,
+            "wrong_no_target": -100,
+        }
+
+        metrics = calculate_profit_metrics(y_true=y_true, y_pred=y_pred, metric_payoff=payoff)
+
+        # 1 out of 2 profitable campaigns predicted correctly
+        assert metrics["targeting_accuracy"] == 0.5
+
+
+@pytest.mark.unit
 class TestLoadTrainingData:
     """Tests for load_training_data function."""
 
-    def test_load_from_bigquery(self) -> None:
-        """Test loading data from BigQuery using BigQueryClient."""
+    def test_load_success(self):
+        """Load features and targets from BigQuery."""
         mock_client = MagicMock()
 
-        features_df = pd.DataFrame(
-            {
-                "ID": [1, 2, 3],
-                "feature1": [1.0, 2.0, 3.0],
-                "feature2": [4.0, 5.0, 6.0],
-            }
-        )
+        features_df = pd.DataFrame({"ID": [1, 2, 3], "feature1": [1.0, 2.0, 3.0]})
         targets_df = pd.DataFrame({"ID": [1, 2, 3], "target": [0, 1, 2]})
 
-        # Mock load method to return different results for each call
         mock_client.load.side_effect = [features_df, targets_df]
 
         features, target = load_training_data(
             bq_client=mock_client,
-            feature_table_id="pre_campaign_features",
-            target_table_id="post_campaign_targets",
+            feature_table_id="features",
+            target_table_id="targets",
             target_column="target",
         )
 
         assert len(features) == 3
         assert len(target) == 3
-        assert mock_client.load.call_count == 2
+        assert list(target) == [0, 1, 2]
+
+    def test_id_mismatch_raises_error(self):
+        """Raise ValueError when IDs don't match."""
+        mock_client = MagicMock()
+
+        features_df = pd.DataFrame({"ID": [1, 2, 3], "feature1": [1.0, 2.0, 3.0]})
+        targets_df = pd.DataFrame({"ID": [1, 2, 4], "target": [0, 1, 2]})  # ID 4 != 3
+
+        mock_client.load.side_effect = [features_df, targets_df]
+
+        with pytest.raises(ValueError, match="ID columns do not match"):
+            load_training_data(
+                bq_client=mock_client,
+                feature_table_id="features",
+                target_table_id="targets",
+                target_column="target",
+            )
 
 
+@pytest.mark.unit
 class TestPreprocessTrainingData:
     """Tests for preprocess_training_data function."""
 
-    @pytest.fixture
-    def sample_data(self) -> tuple[pd.DataFrame, pd.Series]:
-        """Generate sample data for preprocessing tests."""
-        np.random.seed(42)
-        features = pd.DataFrame({col: np.random.randn(100) for col in PRE_CAMPAIGN_FEATURES})
-        # Convert categorical columns to int
-        for cat_col in CATEGORICAL_FEATURES:
-            features[cat_col] = np.random.randint(0, 5, size=100)
-        target = pd.Series(np.random.randint(0, 3, size=100), name="target")
-        return features, target
+    def test_returns_pool(self):
+        """Return CatBoost Pool object."""
+        features = pd.DataFrame({"a": [1.0, 2.0, 3.0], "b": [4.0, 5.0, 6.0]})
+        target = pd.Series([0, 1, 2])
 
-    def test_returns_pool(self, sample_data: tuple[pd.DataFrame, pd.Series]) -> None:
-        """Test that function returns a CatBoost Pool."""
-        features, target = sample_data
-        pool = preprocess_training_data(features, target)
-
-        assert isinstance(pool, Pool)
-
-    def test_handles_categorical_features(
-        self, sample_data: tuple[pd.DataFrame, pd.Series]
-    ) -> None:
-        """Test that categorical features are properly handled."""
-        features, target = sample_data
         pool = preprocess_training_data(
-            features,
-            target,
-            categorical_features=CATEGORICAL_FEATURES,
+            features=features,
+            target=target,
+            categorical_features=[],
+            drop_columns=[],
         )
 
         assert isinstance(pool, Pool)
 
-    def test_drops_specified_columns(self, sample_data: tuple[pd.DataFrame, pd.Series]) -> None:
-        """Test that specified columns are dropped."""
-        features, target = sample_data
-        features["ID"] = range(len(features))
+    def test_drops_columns(self):
+        """Drop specified columns."""
+        features = pd.DataFrame(
+            {"ID": [1, 2, 3], "LOAD_TIMESTAMP": ["a", "b", "c"], "feature": [1.0, 2.0, 3.0]}
+        )
+        target = pd.Series([0, 1, 2])
 
         pool = preprocess_training_data(
-            features,
-            target,
-            drop_columns=["ID"],
+            features=features,
+            target=target,
+            categorical_features=[],
+            drop_columns=["ID", "LOAD_TIMESTAMP"],
+        )
+
+        assert isinstance(pool, Pool)
+        # Pool should only have "feature" column
+        assert pool.get_features().shape[1] == 1
+
+    def test_handles_categorical_features(self):
+        """Filter categorical features to those present."""
+        features = pd.DataFrame({"a": [1, 2, 3], "c_5": [0, 1, 2]})
+        target = pd.Series([0, 1, 2])
+
+        pool = preprocess_training_data(
+            features=features,
+            target=target,
+            categorical_features=["c_5", "c_6"],  # c_6 not in data
+            drop_columns=[],
         )
 
         assert isinstance(pool, Pool)
 
 
-class TestKFoldCrossValidation:
-    """Tests for k_fold_cross_validation function."""
+@pytest.mark.unit
+class TestKfoldCV:
+    """Tests for kfold_cv function."""
 
-    @pytest.fixture
-    def sample_pool(self) -> Pool:
-        """Create a sample Pool for CV testing."""
-        np.random.seed(42)
-        n_samples = 200
-        features = pd.DataFrame({col: np.random.randn(n_samples) for col in PRE_CAMPAIGN_FEATURES})
-        for cat_col in CATEGORICAL_FEATURES:
-            features[cat_col] = np.random.randint(0, 5, size=n_samples)
-        target = pd.Series(np.random.randint(0, 3, size=n_samples))
+    def test_returns_median_iterations(self, sample_features_df, sample_targets_df):
+        """Return median iterations from CV."""
+        # Use subset of real fixture data
+        features = sample_features_df.drop(
+            columns=["ID", "LOAD_TIMESTAMP", "row_modified", "modification_type"]
+        ).head(50)
+        target = sample_targets_df["target"].head(50)
 
-        cat_indices = [
-            i for i, col in enumerate(PRE_CAMPAIGN_FEATURES) if col in CATEGORICAL_FEATURES
-        ]
-        return Pool(features, target, cat_features=cat_indices)
+        cat_features = ["c_5", "c_6", "c_7", "c_8", "c_24"]
+        cat_indices = [i for i, col in enumerate(features.columns) if col in cat_features]
 
-    def test_returns_scores_and_iterations(self, sample_pool: Pool) -> None:
-        """Test CV returns scores DataFrame and iteration count."""
+        pool = Pool(features, target, cat_features=cat_indices)
+
         model_config = {
             "iterations": 10,
             "loss_function": "MultiClass",
@@ -175,37 +290,29 @@ class TestKFoldCrossValidation:
             "verbose": False,
         }
 
-        scores, avg_iterations = k_fold_cross_validation(
-            sample_pool,
-            model_config,
-            fold_count=3,
-        )
+        iterations = kfold_cv(pool=pool, model_config=model_config, k_folds_cv=3)
 
-        assert isinstance(scores, pd.DataFrame)
-        assert isinstance(avg_iterations, int)
-        assert avg_iterations > 0
+        assert isinstance(iterations, int)
+        assert iterations > 0
+        assert iterations <= 10
 
 
+@pytest.mark.unit
 class TestFitModel:
     """Tests for fit_model function."""
 
-    @pytest.fixture
-    def sample_pool(self) -> Pool:
-        """Create a sample Pool for model fitting."""
-        np.random.seed(42)
-        n_samples = 100
-        features = pd.DataFrame({col: np.random.randn(n_samples) for col in PRE_CAMPAIGN_FEATURES})
-        for cat_col in CATEGORICAL_FEATURES:
-            features[cat_col] = np.random.randint(0, 5, size=n_samples)
-        target = pd.Series(np.random.randint(0, 3, size=n_samples))
+    def test_returns_trained_model(self, sample_features_df, sample_targets_df):
+        """Return trained CatBoost model."""
+        features = sample_features_df.drop(
+            columns=["ID", "LOAD_TIMESTAMP", "row_modified", "modification_type"]
+        ).head(50)
+        target = sample_targets_df["target"].head(50)
 
-        cat_indices = [
-            i for i, col in enumerate(PRE_CAMPAIGN_FEATURES) if col in CATEGORICAL_FEATURES
-        ]
-        return Pool(features, target, cat_features=cat_indices)
+        cat_features = ["c_5", "c_6", "c_7", "c_8", "c_24"]
+        cat_indices = [i for i, col in enumerate(features.columns) if col in cat_features]
 
-    def test_returns_trained_model(self, sample_pool: Pool) -> None:
-        """Test that fit_model returns a trained CatBoost model."""
+        pool = Pool(features, target, cat_features=cat_indices)
+
         model_config = {
             "iterations": 10,
             "loss_function": "MultiClass",
@@ -213,34 +320,111 @@ class TestFitModel:
             "verbose": False,
         }
 
-        model = fit_model(sample_pool, model_config)
+        model = fit_model(pool=pool, model_config=model_config, iterations=5)
 
         assert model is not None
-        assert model.tree_count_ > 0
+        assert model.tree_count_ == 5
 
-    def test_respects_iteration_override(self, sample_pool: Pool) -> None:
-        """Test that iterations parameter overrides config."""
-        model_config = {
-            "iterations": 50,
+
+@pytest.mark.unit
+class TestGcsUpload:
+    """Tests for gcs_upload function."""
+
+    def test_uploads_to_latest_and_archive(self, tmp_path):
+        """Upload to both latest/ and archive/ paths."""
+        mock_gcs = MagicMock()
+        mock_gcs.upload_file.return_value = "gs://bucket/path"
+
+        # Create temp file
+        test_file = tmp_path / "model.cbm"
+        test_file.write_text("model content")
+
+        result = gcs_upload(
+            gcs_client=mock_gcs,
+            gcs_path="catboost",
+            local_file_path=str(test_file),
+            run_time="20240101-120000",
+        )
+
+        # Should call upload_file twice and return latest URI
+        assert result == "gs://bucket/path"
+        assert mock_gcs.upload_file.call_count == 2
+
+        calls = mock_gcs.upload_file.call_args_list
+        assert "catboost/latest/model.cbm" in str(calls[0])
+        assert "catboost/archive/20240101-120000/model.cbm" in str(calls[1])
+
+
+@pytest.mark.unit
+class TestExtractModelParams:
+    """Tests for extract_model_params function."""
+
+    def test_exclude_params(self):
+        """Exclude specified parameters."""
+        mock_model = MagicMock()
+        # Use side_effect to return a fresh dict each call (function modifies it)
+        mock_model.get_all_params.side_effect = lambda: {
+            "iterations": 100,
             "loss_function": "MultiClass",
-            "random_seed": 42,
-            "verbose": False,
+            "class_names": [0, 1, 2],
+            "combinations_ctr": "some_value",
         }
 
-        model = fit_model(sample_pool, model_config, iterations=10)
+        params, labels = extract_model_params(
+            model=mock_model, exclude_params=["combinations_ctr", "class_names"]
+        )
 
-        assert model.tree_count_ <= 10
+        assert "iterations" in params
+        assert "combinations_ctr" not in params
+        # class_names excluded but labels extracted separately
+        assert labels == ["0", "1", "2"]
 
-    def test_model_can_predict(self, sample_pool: Pool) -> None:
-        """Test that trained model can make predictions."""
-        model_config = {
-            "iterations": 10,
-            "loss_function": "MultiClass",
-            "random_seed": 42,
-            "verbose": False,
+
+@pytest.mark.unit
+class TestExtractModelMetrics:
+    """Tests for extract_model_metrics function."""
+
+    def test_returns_metrics_dict(self):
+        """Return metrics dict and confusion matrix."""
+        y_true = np.array([0, 1, 2, 0, 1, 2])
+        y_pred = np.array([0, 1, 2, 0, 1, 2])
+        profit_metrics = {
+            "model_profit": 100.0,
+            "baseline_profit": 50.0,
+            "profit_lift": 2.0,
+            "targeting_accuracy": 1.0,
         }
 
-        model = fit_model(sample_pool, model_config)
+        metrics, cm = extract_model_metrics(
+            y_true=y_true,
+            y_pred=y_pred,
+            profit_metrics=profit_metrics,
+            classification_avg="weighted avg",
+            confusion_normalize="all",
+        )
 
-        predictions = model.predict(sample_pool)
-        assert len(predictions) == len(sample_pool.get_label())
+        assert "accuracy" in metrics
+        assert "model_profit" in metrics
+        assert metrics["accuracy"] == 1.0
+        assert isinstance(cm, list)
+
+
+@pytest.mark.unit
+class TestWriteModelUri:
+    """Tests for write_model_uri function."""
+
+    def test_uploads_uri_string(self):
+        """Upload model URI as string content."""
+        mock_gcs = MagicMock()
+        mock_gcs.upload_string.return_value = "gs://bucket/models/latest_uri.txt"
+
+        uri = write_model_uri(
+            gcs_client=mock_gcs,
+            uri_path="models/latest_uri.txt",
+            model_uri="gs://bucket/catboost/latest/model.cbm",
+        )
+
+        mock_gcs.upload_string.assert_called_once_with(
+            content="gs://bucket/catboost/latest/model.cbm", blob_path="models/latest_uri.txt"
+        )
+        assert uri == "gs://bucket/models/latest_uri.txt"

@@ -19,9 +19,9 @@ training:
   drop_columns:
   - ID
   - LOAD_TIMESTAMP
+  - row_modified
+  - modification_type
   k_folds_cv: 5
-  generate_shap_plot: true
-  shap_n_bars: 10
   classification_avg: weighted avg
   confusion_normalize: all
   exclude_params:

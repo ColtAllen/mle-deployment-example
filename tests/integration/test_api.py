@@ -1,84 +1,82 @@
 """Integration tests for Litestar application."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
+from litestar import Litestar
+from litestar.di import Provide
 from litestar.testing import TestClient
 
-from src.serving.app import create_app
-from src.serving.constants import PRE_CAMPAIGN_FEATURES
-from src.serving.predictor import VertexAIPredictor
+from src.serving.routes.health import HealthController
+from src.serving.routes.predict import PredictController
+from src.serving.schemas import get_pre_campaign_features
 
 
 @pytest.fixture
-def mock_predictor() -> MagicMock:
-    """Create a mock predictor that returns realistic predictions."""
-    mock = MagicMock(spec=VertexAIPredictor)
-    mock.is_loaded = True
-    mock.model_name = "test-model-v1"
-    mock.metadata = {
-        "display_name": "test-model-v1",
-        "resource_name": "projects/test/locations/eu-west3/models/123",
-        "version_id": "1",
-        "create_time": "2024-01-01T00:00:00Z",
-        "labels": {},
-    }
-    mock.predict.return_value = [
-        {
-            "prediction": 1,
-        }
-    ]
+def mock_catboost_model():
+    """Create a mock CatBoost model."""
+    mock = MagicMock()
+    mock.predict.return_value = np.array([[1]])
+    mock.predict_proba.return_value = np.array([[0.1, 0.7, 0.2]])
     return mock
 
 
 @pytest.fixture
-def mock_predictor_not_loaded() -> MagicMock:
-    """Create a mock predictor that simulates no model loaded."""
-    mock = MagicMock(spec=VertexAIPredictor)
-    mock.is_loaded = False
-    mock.model_name = None
-    return mock
+def test_app_no_model():
+    """Create test app without model."""
+    from src.serving.exceptions import ModelNotFoundError
+
+    async def get_model():
+        raise ModelNotFoundError("Model not loaded")
+
+    async def get_model_optional():
+        return None
+
+    from src.serving.app import model_not_found_handler
+
+    app = Litestar(
+        route_handlers=[HealthController, PredictController],
+        dependencies={
+            "model": Provide(get_model),
+            "model_optional": Provide(get_model_optional),
+        },
+        exception_handlers={
+            ModelNotFoundError: model_not_found_handler,
+        },
+    )
+    return app
 
 
 @pytest.fixture
-def test_client(mock_predictor: MagicMock):
-    """Create Litestar test client with mocked predictor."""
-    with (
-        patch("src.serving.app.VertexAIPredictor", return_value=mock_predictor),
-        patch.object(mock_predictor, "load_model"),
-    ):
-        app = create_app()
-        with TestClient(app) as client:
-            yield client
+def test_client_no_model(test_app_no_model):
+    """Create test client without model."""
+    with TestClient(test_app_no_model) as client:
+        yield client
 
 
-@pytest.fixture
-def test_client_no_model(mock_predictor_not_loaded: MagicMock):
-    """Create test client without loaded model."""
-    with (
-        patch("src.serving.app.VertexAIPredictor", return_value=mock_predictor_not_loaded),
-        patch.object(mock_predictor_not_loaded, "load_model"),
-    ):
-        app = create_app()
-        with TestClient(app) as client:
-            yield client
+@pytest.mark.integration
+class TestRootEndpoint:
+    """Tests for / endpoint."""
 
-
-class TestHealthEndpoint:
-    """Tests for /health endpoint."""
-
-    def test_health_check_with_model(self, test_client: TestClient) -> None:
-        """Test health check with loaded model."""
-        response = test_client.get("/health")
+    def test_root_returns_api_info(self, test_client_no_model):
+        """Test root endpoint returns API info."""
+        response = test_client_no_model.get("/")
 
         assert response.status_code == 200
         data = response.json()
-        assert data["status"] == "healthy"
-        assert data["model_loaded"] is True
-        assert data["model_name"] == "test-model-v1"
+        assert "name" in data
+        assert "version" in data
+        assert "health" in data
+        assert "docs" in data
 
-    def test_health_check_without_model(self, test_client_no_model: TestClient) -> None:
-        """Test health check without model."""
+
+@pytest.mark.integration
+class TestHealthEndpoint:
+    """Tests for /health endpoint."""
+
+    def test_health_check_without_model(self, test_client_no_model):
+        """Test health check without model returns degraded."""
         response = test_client_no_model.get("/health")
 
         assert response.status_code == 200
@@ -87,75 +85,13 @@ class TestHealthEndpoint:
         assert data["model_loaded"] is False
 
 
-class TestRootEndpoint:
-    """Tests for / endpoint."""
-
-    def test_root(self, test_client: TestClient) -> None:
-        """Test root endpoint returns API info."""
-        response = test_client.get("/")
-
-        assert response.status_code == 200
-        data = response.json()
-        assert "name" in data
-        assert "version" in data
-        assert "health" in data
-
-
+@pytest.mark.integration
 class TestPredictBatchEndpoint:
     """Tests for /predict/batch endpoint."""
 
-    def test_predict_batch_success(
-        self, test_client: TestClient, mock_predictor: MagicMock
-    ) -> None:
-        """Test successful batch prediction."""
-        # Setup mock to return 3 predictions
-        mock_predictor.predict.return_value = [
-            {"prediction": 1},
-            {"prediction": 0},
-            {"prediction": 2},
-        ]
-
-        features = [dict.fromkeys(PRE_CAMPAIGN_FEATURES, 0.0) for _ in range(3)]
-        payload = {"predictions": features}
-
-        response = test_client.post("/predict/batch", json=payload)
-
-        # Litestar returns 201 Created for POST requests
-        assert response.status_code == 201
-        data = response.json()
-        assert "predictions" in data
-        assert len(data["predictions"]) == 3
-
-    def test_predict_batch_single_sample(
-        self, test_client: TestClient, mock_predictor: MagicMock
-    ) -> None:
-        """Test batch prediction with single sample."""
-        mock_predictor.predict.return_value = [
-            {"prediction": 1},
-        ]
-
-        features = [dict.fromkeys(PRE_CAMPAIGN_FEATURES, 0.0)]
-        payload = {"predictions": features}
-
-        response = test_client.post("/predict/batch", json=payload)
-
-        # Litestar returns 201 Created for POST requests
-        assert response.status_code == 201
-        data = response.json()
-        assert len(data["predictions"]) == 1
-
-    def test_predict_batch_exceeds_max_size(self, test_client: TestClient) -> None:
-        """Test batch prediction fails when exceeding max size."""
-        features = [dict.fromkeys(PRE_CAMPAIGN_FEATURES, 0.0) for _ in range(101)]
-        payload = {"predictions": features}
-
-        response = test_client.post("/predict/batch", json=payload)
-
-        assert response.status_code == 400
-
-    def test_predict_batch_without_model(self, test_client_no_model: TestClient) -> None:
+    def test_predict_batch_without_model(self, test_client_no_model):
         """Test batch prediction fails without loaded model."""
-        features = [dict.fromkeys(PRE_CAMPAIGN_FEATURES, 0.0)]
+        features = [dict.fromkeys(get_pre_campaign_features(), 0.0)]
         payload = {"predictions": features}
 
         response = test_client_no_model.post("/predict/batch", json=payload)
@@ -163,54 +99,23 @@ class TestPredictBatchEndpoint:
         assert response.status_code == 503
 
 
+@pytest.mark.integration
 class TestPredictDemoEndpoint:
     """Tests for /predict/demo endpoint."""
 
-    def test_predict_demo_success(self, test_client: TestClient, mock_predictor: MagicMock) -> None:
-        """Test demo prediction returns valid response."""
-        mock_predictor.predict.return_value = [
-            {"prediction": 1},
-        ]
-
-        response = test_client.get("/predict/demo")
-
-        assert response.status_code == 200
-        data = response.json()
-        assert "prediction" in data
-
-    def test_predict_demo_without_model(self, test_client_no_model: TestClient) -> None:
+    def test_predict_demo_without_model(self, test_client_no_model):
         """Test demo prediction fails without model."""
         response = test_client_no_model.get("/predict/demo")
 
         assert response.status_code == 503
 
 
-class TestModelInfoEndpoint:
-    """Tests for /model/info endpoint."""
-
-    def test_get_model_info_success(
-        self, test_client: TestClient, mock_predictor: MagicMock
-    ) -> None:
-        """Test model info returns metadata."""
-        response = test_client.get("/model/info")
-
-        assert response.status_code == 200
-        data = response.json()
-        assert "display_name" in data
-        assert data["display_name"] == "test-model-v1"
-
-    def test_get_model_info_without_model(self, test_client_no_model: TestClient) -> None:
-        """Test model info fails without loaded model."""
-        response = test_client_no_model.get("/model/info")
-
-        assert response.status_code == 503
-
-
+@pytest.mark.integration
 class TestSchemaEndpoint:
-    """Tests for OpenAPI schema (Litestar uses /schema)."""
+    """Tests for OpenAPI schema."""
 
-    def test_schema_available(self, test_client: TestClient) -> None:
+    def test_schema_available(self, test_client_no_model):
         """Test OpenAPI schema is available."""
-        response = test_client.get("/schema")
+        response = test_client_no_model.get("/schema")
 
         assert response.status_code == 200

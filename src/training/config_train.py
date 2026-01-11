@@ -53,8 +53,6 @@ class TrainingConfig(msgspec.Struct):
     k_folds_cv: int
 
     # Vertex AI logging configuration (with defaults)
-    generate_shap_plot: bool = True
-    shap_n_bars: int = 10
     classification_avg: str = "weighted avg"
     confusion_normalize: str = "all"
     exclude_params: list[str] = msgspec.field(

@@ -1,158 +1,134 @@
-"""Pytest configuration and shared fixtures for tests.
-
-This module provides fixtures for:
-- Sample data loading
-- Mock GCP clients
-- Test configuration
-"""
+"""Pytest configuration and shared fixtures for tests."""
 
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
 
-from src.config import Settings, load_config
-from src.serving.constants import (
-    CATEGORICAL_FEATURES,
-    PRE_CAMPAIGN_FEATURES,
-    TARGET_CLASSES,
-)
-from src.serving.schemas import PredictionRequest
-
 # Paths
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
-DATA_DIR = Path(__file__).parent.parent / "data"
-TEST_CONFIG_PATH = FIXTURES_DIR / "test_config.json"
+TEST_CONFIG_PATH = FIXTURES_DIR / "test_config.yaml"
 
 
 @pytest.fixture(scope="session")
-def test_settings() -> Settings:
-    """Get test settings from test configuration file."""
+def test_settings():
+    """Load test settings from YAML configuration."""
+    from src.common.config import load_config
+
     return load_config(str(TEST_CONFIG_PATH))
 
 
 @pytest.fixture(scope="session")
 def sample_features_df() -> pd.DataFrame:
-    """Load sample features dataframe from fixtures.
-
-    Returns 100 rows of real data for unit testing.
-    """
-    fixture_path = FIXTURES_DIR / "sample_100.csv"
-    if fixture_path.exists():
-        return pd.read_csv(fixture_path, index_col="comparison_id")
-
-    # Fallback: load from processed data and sample
-    features_path = DATA_DIR / "processed" / "pre_campaign_features.csv"
-    if features_path.exists():
-        df = pd.read_csv(features_path, index_col="comparison_id")
-        return df.sample(n=min(100, len(df)), random_state=42)
-
-    # If no data available, create synthetic sample
-    pytest.skip("No sample data available")
+    """Load sample features dataframe from fixtures."""
+    return pd.read_csv(FIXTURES_DIR / "sample_100.csv")
 
 
 @pytest.fixture(scope="session")
 def sample_targets_df() -> pd.DataFrame:
     """Load sample targets dataframe from fixtures."""
-    fixture_path = FIXTURES_DIR / "sample_targets_100.csv"
-    if fixture_path.exists():
-        return pd.read_csv(fixture_path, index_col="comparison_id")
-
-    # Fallback: load from processed data
-    targets_path = DATA_DIR / "processed" / "post_campaign_targets.csv"
-    if targets_path.exists():
-        df = pd.read_csv(targets_path, index_col="comparison_id")
-        return df.sample(n=min(100, len(df)), random_state=42)
-
-    pytest.skip("No sample targets available")
-
-
-@pytest.fixture
-def sample_prediction_request(sample_features_df: pd.DataFrame) -> PredictionRequest:
-    """Create a sample prediction request from test data."""
-    row = sample_features_df.iloc[0]
-    return PredictionRequest(**{feat: float(row[feat]) for feat in PRE_CAMPAIGN_FEATURES})
+    return pd.read_csv(FIXTURES_DIR / "sample_targets_100.csv")
 
 
 @pytest.fixture
 def sample_feature_dict(sample_features_df: pd.DataFrame) -> dict[str, float]:
     """Get a single row of features as a dictionary."""
+    from src.serving.schemas import get_pre_campaign_features
+
     row = sample_features_df.iloc[0]
-    return {feat: float(row[feat]) for feat in PRE_CAMPAIGN_FEATURES}
+    pre_campaign = get_pre_campaign_features()
+    return {feat: float(row[feat]) for feat in pre_campaign}
 
 
 @pytest.fixture
 def sample_feature_list(sample_feature_dict: dict[str, float]) -> list[float]:
     """Get a single row of features as a list in standard order."""
-    return [sample_feature_dict[feat] for feat in PRE_CAMPAIGN_FEATURES]
+    from src.serving.schemas import get_pre_campaign_features
 
-
-@pytest.fixture
-def mock_gcs_client() -> MagicMock:
-    """Create a mock GCS client for testing."""
-    mock_client = MagicMock()
-    mock_bucket = MagicMock()
-    mock_blob = MagicMock()
-
-    mock_client.bucket.return_value = mock_bucket
-    mock_bucket.blob.return_value = mock_blob
-    mock_blob.exists.return_value = True
-
-    return mock_client
-
-
-@pytest.fixture
-def mock_bigquery_client() -> MagicMock:
-    """Create a mock BigQuery client for testing."""
-    mock_client = MagicMock()
-    mock_query_job = MagicMock()
-
-    mock_client.query.return_value = mock_query_job
-    mock_query_job.result.return_value = []
-
-    return mock_client
-
-
-@pytest.fixture
-def mock_catboost_model() -> MagicMock:
-    """Create a mock CatBoost model for testing."""
-    import numpy as np
-
-    mock_model = MagicMock()
-
-    # Mock predict method to return class predictions
-    mock_model.predict.return_value = np.array([[1]])
-
-    # Mock predict with probability
-    mock_model.predict_proba.return_value = np.array([[0.1, 0.7, 0.2]])
-
-    # Mock feature importance
-    mock_model.get_feature_importance.return_value = np.random.rand(67)
-
-    return mock_model
+    pre_campaign = get_pre_campaign_features()
+    return [sample_feature_dict[feat] for feat in pre_campaign]
 
 
 @pytest.fixture
 def categorical_features() -> list[str]:
     """Get list of categorical feature names."""
-    return CATEGORICAL_FEATURES.copy()
+    return ["c_5", "c_6", "c_7", "c_8", "c_24"]
 
 
 @pytest.fixture
 def all_features() -> list[str]:
     """Get list of all pre-campaign feature names."""
-    return PRE_CAMPAIGN_FEATURES.copy()
+    from src.serving.schemas import get_pre_campaign_features
+
+    return get_pre_campaign_features()
 
 
 @pytest.fixture
 def target_classes() -> dict[int, str]:
     """Get target class mapping."""
-    return TARGET_CLASSES.copy()
+    from src.serving.schemas import get_target_classes
+
+    return get_target_classes()
 
 
-# Async fixtures for FastAPI testing
+# Mock GCP client fixtures
+@pytest.fixture
+def mock_storage_client() -> MagicMock:
+    """Create a mock GCS storage client."""
+    with patch("google.cloud.storage.Client") as mock_cls:
+        client = MagicMock()
+        bucket = MagicMock()
+        blob = MagicMock()
+
+        mock_cls.return_value = client
+        client.bucket.return_value = bucket
+        bucket.blob.return_value = blob
+        blob.exists.return_value = True
+        blob.download_as_bytes.return_value = b"content"
+
+        yield {"class": mock_cls, "client": client, "bucket": bucket, "blob": blob}
+
+
+@pytest.fixture
+def mock_bigquery_client() -> MagicMock:
+    """Create a mock BigQuery client."""
+    with patch("google.cloud.bigquery.Client") as mock_cls:
+        client = MagicMock()
+        mock_cls.return_value = client
+
+        table = MagicMock()
+        table.num_rows = 100
+        client.get_table.return_value = table
+
+        yield {"class": mock_cls, "client": client, "table": table}
+
+
+@pytest.fixture
+def mock_vertex_ai():
+    """Create a mock Vertex AI client."""
+    with patch("google.cloud.aiplatform") as mock:
+        run = MagicMock()
+        execution = MagicMock()
+        mock.start_run.return_value.__enter__.return_value = run
+        mock.start_execution.return_value.__enter__.return_value = execution
+        yield mock
+
+
+@pytest.fixture
+def mock_catboost_model() -> MagicMock:
+    """Create a mock CatBoost model."""
+    import numpy as np
+
+    mock_model = MagicMock()
+    mock_model.predict.return_value = np.array([[1]])
+    mock_model.predict_proba.return_value = np.array([[0.1, 0.7, 0.2]])
+    mock_model.get_feature_importance.return_value = np.random.rand(67)
+    return mock_model
+
+
+# Async fixtures for Litestar testing
 @pytest.fixture
 def anyio_backend() -> str:
     """Configure anyio backend for async tests."""

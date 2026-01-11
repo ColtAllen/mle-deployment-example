@@ -3,26 +3,16 @@
 from pathlib import Path
 from typing import Any
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import shap
 from catboost import CatBoost, Pool, cv
 from loguru import logger
 from sklearn.metrics import classification_report, confusion_matrix
 
-# shap has numba dependency that doesn't support Python 3.13+
-# try:
-#     import shap
-#     SHAP_AVAILABLE = True
-# except ImportError:
-#     SHAP_AVAILABLE = False
-#     logger.warning("shap not available (numba incompatible with Python 3.13+)")
 from src.common import GCSClient
 from src.data_etl import BigQueryClient
 
 __all__ = [
-    # "SHAP_AVAILABLE",
     "calculate_profit_metrics",
     "extract_model_metrics",
     "extract_model_params",
@@ -31,7 +21,6 @@ __all__ = [
     "kfold_cv",
     "load_training_data",
     "preprocess_training_data",
-    "shap_plot",
     "write_model_uri",
 ]
 
@@ -288,59 +277,6 @@ def gcs_upload(
     logger.info(f"Archived to {archive_uri}")
 
     return latest_uri
-
-
-def shap_plot(
-    *,
-    model: CatBoost,
-    features: pd.DataFrame,
-    n_bars: int,
-) -> plt.Figure:
-    """Generate SHAP feature importance bar plot.
-
-    Args:
-        model: Trained CatBoost model
-        features: Feature DataFrame (will be sampled if > 1000 rows)
-        n_bars: Number of top features to display
-
-    Returns:
-        Matplotlib Figure object
-
-    Raises:
-        ImportError: If shap is not available (Python 3.13+ incompatibility)
-    """
-    # if not SHAP_AVAILABLE:
-    #     raise ImportError(
-    #         "shap is not available. "
-    #         "This is due to numba incompatibility with Python 3.13+. "
-    #         "Set generate_shap_plot=false in config to skip SHAP plots."
-    #     )
-
-    # Hardcoded parameters per requirements
-    n_sample = 1000
-    rng = 42
-
-    # Sample features if larger than n_sample
-    if len(features) > n_sample:
-        x_sample = features.sample(n=n_sample, random_state=rng)
-    else:
-        x_sample = features
-
-    explainer = shap.TreeExplainer(model)
-    shap_values = explainer.shap_values(x_sample)
-
-    fig = plt.figure(figsize=(10, 8))
-    shap.summary_plot(
-        shap_values,
-        x_sample,
-        plot_type="bar",
-        show=False,
-        max_display=n_bars,
-    )
-    plt.title("SHAP Feature Importance")
-    plt.tight_layout()
-
-    return fig
 
 
 def extract_model_params(
