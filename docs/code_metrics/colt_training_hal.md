@@ -1,0 +1,65 @@
+src/training/cli_train.py:
+    h1: 0
+    h2: 0
+    N1: 0
+    N2: 0
+    vocabulary: 0
+    length: 0
+    calculated_length: 0
+    volume: 0
+    difficulty: 0
+    effort: 0
+    time: 0.0
+    bugs: 0.0
+src/training/__init__.py:
+    h1: 0
+    h2: 0
+    N1: 0
+    N2: 0
+    vocabulary: 0
+    length: 0
+    calculated_length: 0
+    volume: 0
+    difficulty: 0
+    effort: 0
+    time: 0.0
+    bugs: 0.0
+src/training/train.py:
+    h1: 8
+    h2: 22
+    N1: 20
+    N2: 39
+    vocabulary: 30
+    length: 59
+    calculated_length: 122.10749561002054
+    volume: 289.50654514090263
+    difficulty: 7.090909090909091
+    effort: 2052.8645928173096
+    time: 114.04803293429498
+    bugs: 0.09650218171363421
+src/training/config_train.py:
+    h1: 2
+    h2: 5
+    N1: 4
+    N2: 8
+    vocabulary: 7
+    length: 12
+    calculated_length: 13.60964047443681
+    volume: 33.68825906469125
+    difficulty: 1.6
+    effort: 53.901214503506004
+    time: 2.9945119168614447
+    bugs: 0.011229419688230418
+src/training/main.py:
+    h1: 2
+    h2: 4
+    N1: 2
+    N2: 4
+    vocabulary: 6
+    length: 6
+    calculated_length: 10.0
+    volume: 15.509775004326936
+    difficulty: 1.0
+    effort: 15.509775004326936
+    time: 0.861654166907052
+    bugs: 0.005169925001442312
