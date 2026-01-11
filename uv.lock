@@ -517,8 +517,6 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.14" },
     { name = "scikit-learn", specifier = ">=1.4" },
     { name = "scikit-learn", marker = "extra == 'ml'", specifier = ">=1.4" },
-    { name = "shap", marker = "python_full_version < '3.13'", specifier = ">=0.44" },
-    { name = "shap", marker = "python_full_version < '3.13' and extra == 'ml'", specifier = ">=0.44" },
     { name = "skimpy", marker = "extra == 'dev'", specifier = ">=0.0.14" },
     { name = "types-requests", marker = "extra == 'dev'" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.27" },
