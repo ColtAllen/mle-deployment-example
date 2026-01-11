@@ -2,7 +2,7 @@
 
 from src.training.config_train import CatBoostConfig, TrainingConfig
 from src.training.train import (
-    SHAP_AVAILABLE,
+    # SHAP_AVAILABLE,
     calculate_profit_metrics,
     extract_model_metrics,
     extract_model_params,
@@ -16,7 +16,7 @@ from src.training.train import (
 )
 
 __all__ = [
-    "SHAP_AVAILABLE",
+    # "SHAP_AVAILABLE",
     "CatBoostConfig",
     "TrainingConfig",
     "calculate_profit_metrics",

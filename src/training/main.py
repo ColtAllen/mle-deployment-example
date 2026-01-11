@@ -7,15 +7,16 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
-from google.cloud import aiplatform, storage
+from google.cloud import aiplatform
 from loguru import logger
 
+from src.common import GCSClient
 from src.common.cli_utils import apply_settings_overrides
 from src.common.config import load_config
 from src.data_etl import BigQueryClient
 from src.training.cli_train import parse_args
 from src.training.train import (
-    SHAP_AVAILABLE,
+    # SHAP_AVAILABLE,
     calculate_profit_metrics,
     extract_model_metrics,
     extract_model_params,
@@ -55,7 +56,7 @@ def main() -> int:
         staging_bucket=settings.vertex_ai.staging_bucket,
     )
 
-    gcs_client = storage.Client(project=settings.gcp.project_id)
+    gcs_client = GCSClient(bucket=settings.vertex_ai.staging_bucket)
     bq_client = BigQueryClient(
         project_id=settings.gcp.project_id,
         dataset_id=settings.gcp.dataset_id,
@@ -160,8 +161,7 @@ def main() -> int:
                 model.save_model(str(model_path))
 
                 model_uri = gcs_upload(
-                    client=gcs_client,
-                    bucket_name=settings.vertex_ai.staging_bucket,
+                    gcs_client=gcs_client,
                     gcs_path=settings.vertex_ai.model_gcs_path,
                     local_file_path=str(model_path),
                     run_time=run_time,
@@ -179,14 +179,13 @@ def main() -> int:
 
                 # Write model URI for serving discovery
                 write_model_uri(
-                    client=gcs_client,
-                    bucket_name=settings.vertex_ai.staging_bucket,
+                    gcs_client=gcs_client,
                     uri_path=settings.vertex_ai.model_uri_path,
                     model_uri=model_uri,
                 )
 
                 # Generate and upload SHAP plot if enabled and available
-                if settings.training.generate_shap_plot and SHAP_AVAILABLE:
+                if settings.training.generate_shap_plot:  # and SHAP_AVAILABLE:
                     logger.info("Generating SHAP feature importance plot...")
 
                     # Get feature data as DataFrame for SHAP
@@ -207,8 +206,7 @@ def main() -> int:
                     plt.close(fig)
 
                     shap_uri = gcs_upload(
-                        client=gcs_client,
-                        bucket_name=settings.vertex_ai.staging_bucket,
+                        gcs_client=gcs_client,
                         gcs_path=settings.vertex_ai.plots_gcs_path,
                         local_file_path=str(shap_path),
                         run_time=run_time,
@@ -223,7 +221,7 @@ def main() -> int:
                         resource_id=f"shap-chart-{run_time}",
                     )
                     artifacts.append(shap_artifact)
-                elif settings.training.generate_shap_plot and not SHAP_AVAILABLE:
+                elif settings.training.generate_shap_plot:  # and not SHAP_AVAILABLE:
                     logger.warning(
                         "SHAP plot generation skipped: shap not available "
                         "(numba incompatible with Python 3.13+)"

@@ -10,7 +10,8 @@
       "Bash(/Users/coltallen/Projects/code-challenge/.venv/bin/pip install:*)",
       "Bash(uv sync:*)",
       "Bash(uv run:*)",
-      "Bash(uv pip show:*)"
+      "Bash(uv pip show:*)",
+      "Bash(python -m py_compile:*)"
     ]
   }
 }

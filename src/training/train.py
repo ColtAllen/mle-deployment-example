@@ -6,24 +6,23 @@ from typing import Any
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import shap
 from catboost import CatBoost, Pool, cv
-from google.cloud import storage
 from loguru import logger
 from sklearn.metrics import classification_report, confusion_matrix
 
 # shap has numba dependency that doesn't support Python 3.13+
-try:
-    import shap
-
-    SHAP_AVAILABLE = True
-except ImportError:
-    SHAP_AVAILABLE = False
-    logger.warning("shap not available (numba incompatible with Python 3.13+)")
-
+# try:
+#     import shap
+#     SHAP_AVAILABLE = True
+# except ImportError:
+#     SHAP_AVAILABLE = False
+#     logger.warning("shap not available (numba incompatible with Python 3.13+)")
+from src.common import GCSClient
 from src.data_etl import BigQueryClient
 
 __all__ = [
-    "SHAP_AVAILABLE",
+    # "SHAP_AVAILABLE",
     "calculate_profit_metrics",
     "extract_model_metrics",
     "extract_model_params",
@@ -257,8 +256,7 @@ def fit_model(
 
 def gcs_upload(
     *,
-    client: storage.Client,
-    bucket_name: str,
+    gcs_client: GCSClient,
     gcs_path: str,
     local_file_path: str,
     run_time: str,
@@ -270,8 +268,7 @@ def gcs_upload(
     - gs://bucket/{gcs_path}/archive/{run_time}/{filename}
 
     Args:
-        client: GCS storage client
-        bucket_name: Target GCS bucket name
+        gcs_client: GCSClient instance
         gcs_path: Base path within bucket (e.g., "catboost" or "plots")
         local_file_path: Path to local file to upload
         run_time: Timestamp string for archive path
@@ -280,21 +277,15 @@ def gcs_upload(
         GCS URI of the latest file (gs://bucket/{gcs_path}/latest/{filename})
     """
     filename = Path(local_file_path).name
-    bucket = client.bucket(bucket_name)
 
     # Upload to latest/
     latest_path = f"{gcs_path}/latest/{filename}"
-    latest_blob = bucket.blob(latest_path)
-    latest_blob.upload_from_filename(local_file_path)
+    latest_uri = gcs_client.upload_file(local_path=local_file_path, blob_path=latest_path)
 
     # Upload to archive/
     archive_path = f"{gcs_path}/archive/{run_time}/{filename}"
-    archive_blob = bucket.blob(archive_path)
-    archive_blob.upload_from_filename(local_file_path)
-
-    latest_uri = f"gs://{bucket_name}/{latest_path}"
-    logger.info(f"Uploaded {filename} to {latest_uri}")
-    logger.info(f"Archived to gs://{bucket_name}/{archive_path}")
+    archive_uri = gcs_client.upload_file(local_path=local_file_path, blob_path=archive_path)
+    logger.info(f"Archived to {archive_uri}")
 
     return latest_uri
 
@@ -318,12 +309,12 @@ def shap_plot(
     Raises:
         ImportError: If shap is not available (Python 3.13+ incompatibility)
     """
-    if not SHAP_AVAILABLE:
-        raise ImportError(
-            "shap is not available. "
-            "This is due to numba incompatibility with Python 3.13+. "
-            "Set generate_shap_plot=false in config to skip SHAP plots."
-        )
+    # if not SHAP_AVAILABLE:
+    #     raise ImportError(
+    #         "shap is not available. "
+    #         "This is due to numba incompatibility with Python 3.13+. "
+    #         "Set generate_shap_plot=false in config to skip SHAP plots."
+    #     )
 
     # Hardcoded parameters per requirements
     n_sample = 1000
@@ -431,27 +422,19 @@ def extract_model_metrics(
 
 def write_model_uri(
     *,
-    client: storage.Client,
-    bucket_name: str,
+    gcs_client: GCSClient,
     uri_path: str,
     model_uri: str,
 ) -> str:
     """Write model GCS URI to metadata file for serving discovery.
 
     Args:
-        client: GCS storage client
-        bucket_name: Target GCS bucket name
+        gcs_client: GCSClient instance
         uri_path: Path within bucket for URI file (e.g., "models/latest_uri.txt")
         model_uri: The model GCS URI to write
 
     Returns:
         GCS URI of the metadata file
     """
-    bucket = client.bucket(bucket_name)
-    blob = bucket.blob(uri_path)
-    blob.upload_from_string(model_uri, content_type="text/plain")
-
-    metadata_uri = f"gs://{bucket_name}/{uri_path}"
-    logger.info(f"Model URI written to {metadata_uri}")
-
+    metadata_uri = gcs_client.upload_string(content=model_uri, blob_path=uri_path)
     return metadata_uri
