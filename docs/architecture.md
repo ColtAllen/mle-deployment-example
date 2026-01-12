@@ -107,7 +107,7 @@ The `dim_feature_metadata` model calculates per-batch statistics and sets `RETRA
    └── CatBoost with early stopping
 
 4. Evaluate
-   └── Accuracy + Profit metrics (632% lift target)
+   └── Accuracy + Profit metrics
    └── Log to Vertex AI experiments
 
 5. Register
