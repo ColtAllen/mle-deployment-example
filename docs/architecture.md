@@ -54,7 +54,6 @@ flowchart TB
     TRAIN -->|Conditional| MODELS
 
     MODELS --> API
-    REG --> API
 ```
 
 ### Container Diagram
