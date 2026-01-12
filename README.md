@@ -7,7 +7,7 @@ A deployed production ML pipeline to target customer groups for marketing campai
 
 # ML Challenge
 
-> **Business Impact**: CatBoost model generates **191% profit lift** over uniform random baseline targeting.
+**Business Impact**: CatBoost model generates **191% profit lift** over uniform random baseline targeting.
 
 ---
 ## Key Metrics
