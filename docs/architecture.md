@@ -222,54 +222,6 @@ terraform/
    └── Upload to GCS, update latest_uri.txt
 ```
 
-#### Training Data Flow (Mermaid)
-
-```mermaid
-flowchart TB
-    subgraph Ingestion["Data Ingestion"]
-        GCS_RAW[GCS: raw.parquet]
-        SIM[Data Sim Job<br/>30% Spurious]
-    end
-
-    subgraph Warehouse["BigQuery"]
-        RAW[(raw)]
-        STG[(staging)]
-        MARTS[(marts)]
-        META[(dim_feature_metadata)]
-    end
-
-    subgraph Transform["dbt Transforms"]
-        DBT_STG[stg_raw]
-        DBT_FEAT[mart_features]
-        DBT_TARG[mart_targets]
-        DBT_META[dim_feature_metadata<br/>RETRAIN_FLAG]
-    end
-
-    subgraph Training["Conditional Training"]
-        CHECK{RETRAIN_FLAG?}
-        TRAIN[Training Job]
-        VAI[Vertex AI]
-        GCS_MODEL[GCS: model.cbm]
-    end
-
-    GCS_RAW --> SIM
-    SIM --> RAW
-    RAW --> DBT_STG
-    DBT_STG --> STG
-    STG --> DBT_FEAT
-    STG --> DBT_TARG
-    STG --> DBT_META
-    DBT_FEAT --> MARTS
-    DBT_TARG --> MARTS
-    DBT_META --> META
-
-    META --> CHECK
-    CHECK -->|TRUE| TRAIN
-    MARTS --> TRAIN
-    TRAIN --> VAI
-    TRAIN --> GCS_MODEL
-```
-
 ### Inference Data Flow
 
 ```
