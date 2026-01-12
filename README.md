@@ -27,7 +27,7 @@ See  [notebooks/eda.ipynb](notebooks/eda.ipynb) and [notebooks/model_tuning.ipyn
 
 ## Requirements
 - Deploy ML pipeline to GCP production environment and expose prediction APIs for model serving. 
-	- **Live API**: <https://code-challenge-api-887551700802.europe-west3.run.app>
+	- **Live API**: [https://code-challenge-api-887551700802.europe-west3.run.app](https://code-challenge-api-887551700802.europe-west3.run.app/schema/rapidoc)
 - Documented end-to-end system architecture,  employ OOP and DRY coding patterns, and software testing best practices.
 
 ## Project Structure
@@ -235,7 +235,7 @@ flowchart TB
 
 ## 3. Serving Layer
 
-**Live API**: <https://code-challenge-api-887551700802.europe-west3.run.app>
+**Live API**: [https://code-challenge-api-887551700802.europe-west3.run.app](https://code-challenge-api-887551700802.europe-west3.run.app/schema/rapidoc)
 ### Frontend Structure
 
 ```
@@ -354,7 +354,7 @@ Vertex AI provides the MLOps backbone for experiment tracking and model governan
 ---
 ## ML Serving API
 
-**Litestar live API**: <https://code-challenge-api-887551700802.europe-west3.run.app>
+**Litestar live API**: [https://code-challenge-api-887551700802.europe-west3.run.app](https://code-challenge-api-887551700802.europe-west3.run.app/schema/rapidoc)
 
 | Endpoint | Method | Auth | Description |
 |----------|--------|------|-------------|
