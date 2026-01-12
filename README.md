@@ -1,4 +1,5 @@
 # Customer Group Profitability Prediction Pipeline
+
 [![Test Coverage](https://img.shields.io/badge/coverage-94%25-brightgreen)](tests/)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
 [![Deployed](https://img.shields.io/badge/API-Live-brightgreen)](https://code-challenge-api-887551700802.europe-west3.run.app/schema/rapidoc)
@@ -10,6 +11,7 @@ A deployed production ML pipeline to target customer groups for marketing campai
 **Business Impact**: CatBoost model generates **191% profit lift** over uniform random baseline targeting.
 
 ---
+
 ## Key Metrics
 
 | Metric | Value |
@@ -23,11 +25,13 @@ A deployed production ML pipeline to target customer groups for marketing campai
 See  [notebooks/eda.ipynb](notebooks/eda.ipynb) and [notebooks/model_tuning.ipynb](notebooks/model_tuning.ipynb) for detailed analyses.
 
 ---
+
 # Engineering Challenge
 
 ## Requirements
-- Deploy ML pipeline to GCP production environment and expose prediction APIs for model serving. 
-	- **Live API**: [https://code-challenge-api-887551700802.europe-west3.run.app](https://code-challenge-api-887551700802.europe-west3.run.app/schema/rapidoc)
+
+- Deploy ML pipeline to GCP production environment and expose prediction APIs for model serving.
+  - **Live API**: [https://code-challenge-api-887551700802.europe-west3.run.app](https://code-challenge-api-887551700802.europe-west3.run.app/schema/rapidoc)
 - Documented end-to-end system architecture,  employ OOP and DRY coding patterns, and software testing best practices.
 
 ## Project Structure
@@ -47,8 +51,8 @@ See  [notebooks/eda.ipynb](notebooks/eda.ipynb) and [notebooks/model_tuning.ipyn
 ├── docs/                    # PRD, architecture, code metrics
 └── config.yaml              # Central configuration
 ```
-## Architecture Diagram
 
+## Architecture Diagram
 
 ```mermaid
 flowchart TB
@@ -138,11 +142,12 @@ sequenceDiagram
 ```
 
 ---
+
 ## 1. ETL Layer
 
 ```
 Data Simulation (scheduled via Cloud Scheduler)
-   ├── Load raw.parquet from Cloud Storaage 
+   ├── Load raw.parquet from Cloud Storaage
    ├── Bootstrap random samples with 30% feature drift probability
    └── Write to BigQuery bq_raw
 dbt Transform (triggered after data sim)
@@ -151,6 +156,7 @@ dbt Transform (triggered after data sim)
    ├── mart_targets: Target + post-campaign
    └── dim_feature_metadata: Calculate RETRAIN_FLAG
 ```
+
 ### BigQuery Tables
 
 | Dataset   | Purpose                                  |
@@ -172,23 +178,31 @@ models/
     ├── dim_feature_metadata.sql  # Drift metrics, RETRAIN_FLAG
     └── schema.yml                # Data quality tests
 ```
+
 ### Monitoring & Drift Detection
 
 #### dbt Data Quality Tests
+
 - Schema tests: unique, not_null, accepted_values
 - Custom tests for data integrity
+
 #### dbt-Based Drift Metrics
+
 - Calculated in `dim_feature_metadata` model
 - Per-feature statistics: mean, std, min, max, median
 - Z-score threshold for feature drift detection
 - Label distribution tracking
 - Sets `RETRAIN_FLAG` for training job
+
 ### Conditional Retraining (RETRAIN_FLAG)
+
 The `dim_feature_metadata` model calculates per-batch statistics and sets `RETRAIN_FLAG = TRUE` when:
+
 - First batch (no prior model exists)
 - Feature drift detected (Z-score > threshold)
 - Label distribution shift > 10%
 - Out-of-range and outlier features
+
 ## 2. Training Layer
 
 ```
@@ -200,6 +214,7 @@ Training (triggered on RETRAIN_FLAG)
    ├── Log metrics to Vertex AI
    └── Upload model to GCS, update latest_uri.txt
 ```
+
 ### Training Pipeline
 
 ```mermaid
@@ -210,7 +225,6 @@ flowchart TB
 
     subgraph Training["Training Job"]
         FETCH[Fetch Features + Targets<br/>from BigQuery marts]
-        SPLIT[Train/Test Split]
         CV[K-Fold Cross Validation]
         TRAIN[Train Final CatBoost]
         EVAL[Evaluate Metrics]
@@ -236,6 +250,7 @@ flowchart TB
 ## 3. Serving Layer
 
 **Live API**: [https://code-challenge-api-887551700802.europe-west3.run.app](https://code-challenge-api-887551700802.europe-west3.run.app/schema/rapidoc)
+
 ### Frontend Structure
 
 ```
@@ -251,6 +266,7 @@ Litestar Application
 └── Exception Handlers
     └── PredictionError with structured responses
 ```
+
 ### Inference Data Flow
 
 ```
@@ -260,7 +276,9 @@ Litestar Application
 4. Generate prediction (class label)
 5. Return JSON: prediction, interpretation, model_version, timestamp
 ```
+
 ### API Architecture
+
 ```mermaid
 flowchart LR
     subgraph Client["API Client"]
@@ -285,6 +303,7 @@ flowchart LR
 ```
 
 ---
+
 ## ML Lifecycle Management
 
 ### Extract, Transform, and Load (ETL) Raw Data (`src/data_etl/`)
@@ -334,12 +353,17 @@ The training job checks `dim_feature_metadata.RETRAIN_FLAG` before training:
 > **Why conditional retraining?** Avoids unnecessary compute costs by only training when data drift is detected. This pattern scales to production without wasting resources on redundant model updates.
 
 > **Why dbt over Python for feature transformation?** SQL-based transformations are accessible to analysts, data quality tests are declarative, and lineage is automatic. This makes the pipeline maintainable by a broader team.
+>
 ### Hyperparameter Optimization
+
 Hyperparameter tuning was tested in the experiment notebook but not prioritized for production because:
+
 1. **Marginal Gains**: Early experiments showed <2% accuracy improvement with 10x compute cost
 2. **Streamlined Production Deployment**: Prioritize rapid deployment of low-cost architecture over model tuning. An imperfect model can still add considerable business value.
 For future consideration, **Vertex AI Hyperparameter Tuning** provides distributed search with early stopping and native integration with Experiments for run tracking.
+
 ### Vertex AI Model Registry and Tracking
+
 Vertex AI provides the MLOps backbone for experiment tracking and model governance:
 
 | Component                 | Purpose                                            | Status      |
@@ -352,6 +376,7 @@ Vertex AI provides the MLOps backbone for experiment tracking and model governan
 > **Why Vertex AI?** Managed GCP tracking registry provides enterprise-grade experiment logging, model lineage, and audit trails for production ML systems.
 
 ---
+
 ## ML Serving API
 
 **Litestar live API**: [https://code-challenge-api-887551700802.europe-west3.run.app](https://code-challenge-api-887551700802.europe-west3.run.app/schema/rapidoc)
@@ -393,12 +418,15 @@ curl -X POST "https://code-challenge-api-887551700802.europe-west3.run.app/predi
 ```
 
 ---
+
 ## Coding Design Patterns
+
 - **Single Responsibility**: Separate modules for ETL (`src/data_etl/`), training (`src/training/`), serving (`src/serving/`)
 - **Type Safety**: Full mypy strict mode enforcement across all modules
 - **Immutability**: msgspec `Struct` with frozen semantics for configuration objects
 - **Linting & Formatting**: `ruff` checks ran on every version control commit
 - **Configuration as Code**: All settings in version-controlled `config.yaml`
+
 ### Configuration Management
 
 **Single source of truth**. `config.yaml` contains all project configuration settings:
@@ -422,7 +450,9 @@ catboost:
   early_stopping_rounds: 20
   langevin: true
 ```
+
 ### CLI Commands
+
 All pipeline components support CLI args to override parameter values in `config.yaml`. Auto-generated from msgspec structs for type-safe validation:
 
 ```bash
@@ -435,7 +465,9 @@ python -m src.training.main --k-folds-cv 10 --langevin --no-verbose
 # Generate 500 new rows of data for ETL
 python -m src.data_etl.main --config config.yaml --n-samples 500
 ```
+
 ### Code Quality Metrics
+
 This project started with AI-generated scaffolding, and was refactored for production readiness. [Radon complexity metrics]([https://radon.readthedocs.io/](https://radon.readthedocs.io/en/latest/intro.html)) quantify the human improvements made to the training module:
 
 | Metric | AI-Generated | After Refactoring | Improvement |
@@ -446,6 +478,7 @@ This project started with AI-generated scaffolding, and was refactored for produ
 Full analysis: [docs/code_metrics/](docs/code_metrics/)
 
 ---
+
 ### Testing Structure
 
 ```
@@ -483,8 +516,11 @@ pytest --cov=src --cov-report=html
 # Specific markers
 pytest -m "not slow" tests/
 ```
+
 ---
+
 ### Basic Commands
+
 #### Prerequisites
 
 - Python 3.13+
@@ -492,6 +528,7 @@ pytest -m "not slow" tests/
 - Docker (optional, for containerized runs)
 - GCP account (optional, for cloud deployment)
 - Terraform 1.5+ (optional, for managing cloud infrastructure as code)
+
 #### Litestat API Serving
 
 ```bash
@@ -535,11 +572,12 @@ terraform apply
 docker build -t europe-west3-docker.pkg.dev/<project>/code-challenge/api:latest -f dockerfiles/api.Dockerfile .
 docker push europe-west3-docker.pkg.dev/<project>/code-challenge/api:latest
 
-# Run terraform again to sync state with cloud env 
+# Run terraform again to sync state with cloud env
 terraform apply
 ```
 
 ---
+
 ## GCP Cost Analysis
 
 | Service | Usage | Monthly Cost |

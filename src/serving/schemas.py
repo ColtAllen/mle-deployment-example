@@ -78,7 +78,7 @@ class PredictionResponse(msgspec.Struct):
 class BatchPredictionRequest(msgspec.Struct):
     """Request schema for batch predictions."""
 
-    predictions: list[dict[str, float]]
+    features: list[dict[str, float]]
 
 
 class BatchPredictionResponse(msgspec.Struct):
