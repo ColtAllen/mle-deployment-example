@@ -61,7 +61,7 @@ sequenceDiagram
     dbt->>BQ: Calculate drift metrics (dim_feature_metadata)
 
     alt RETRAIN_FLAG = TRUE
-        Scheduler->>TrainJob: Trigger training
+        dbt->>TrainJob: Trigger training
         TrainJob->>BQ: Load mart_features, mart_targets
         TrainJob->>TrainJob: K-fold CV + final training
         TrainJob->>VAI: Log metrics to Experiments
