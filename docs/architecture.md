@@ -182,24 +182,7 @@ Litestar Application
 - Label distribution tracking
 - Sets `RETRAIN_FLAG` for training job
 
-### 5. Infrastructure
-
-#### Terraform Resources
-
-```
-terraform/
-├── main.tf          # Provider, APIs
-├── storage.tf       # GCS buckets
-├── bigquery.tf      # Datasets
-├── iam.tf           # Service accounts
-├── cloud_run.tf     # Services & Jobs
-├── scheduler.tf     # Cron triggers
-└── outputs.tf       # Resource references
-```
-
-## Data Flow
-
-### Training Data Flow
+### Train Data Flow
 
 ```
 1. Data Simulation (scheduled via Cloud Scheduler)
@@ -219,7 +202,7 @@ terraform/
    ├── K-fold CV for optimal iterations
    ├── Train final CatBoost model
    ├── Log metrics to Vertex AI
-   └── Upload to GCS, update latest_uri.txt
+   └── Upload model to GCS, update latest_uri.txt
 ```
 
 ### Inference Data Flow
