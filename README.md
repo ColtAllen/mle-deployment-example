@@ -1,6 +1,4 @@
 # Customer Group Profitability Prediction Pipeline
-
-[![CI](https://github.com/colt-allen/code-challenge/actions/workflows/ci.yml/badge.svg)](https://github.com/colt-allen/code-challenge/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/badge/coverage-94%25-brightgreen)](tests/)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
 [![Deployed](https://img.shields.io/badge/API-Live-brightgreen)](https://code-challenge-api-887551700802.europe-west3.run.app/schema/rapidoc)
