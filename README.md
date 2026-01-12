@@ -20,6 +20,7 @@ A deployed production ML pipeline to target customer groups for marketing campai
 | API Latency | <500ms |
 
 See  [notebooks/eda.ipynb](notebooks/eda.ipynb) and [notebooks/model_tuning.ipynb](notebooks/model_tuning.ipynb) for detailed analyses.
+
 ---
 
 ### Engineering Challenge
