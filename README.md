@@ -3,25 +3,24 @@
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
 [![Deployed](https://img.shields.io/badge/API-Live-brightgreen)](https://code-challenge-api-887551700802.europe-west3.run.app/schema/rapidoc)
 
-A production-ready ML pipeline for predicting which customer group will be most profitable after a marketing campaign. Built on GCP with scale-to-zero architecture.
+A deployed production ML pipeline to target customer groups for marketing campaigns. Built on GCP with scale-to-zero architecture.
 
-> **Business Impact**: This model generates **632% profit lift** over baseline targeting, turning a -€6,100 loss into +€32,450 profit on the test set.
-
+## ML Challenge Summary
+> **Business Impact**: CatBoost model generates **191% profit lift** over uniform random baseline targeting.
 ---
 
-## Key Metrics
+### Key Metrics
 
 | Metric | Value |
 |--------|-------|
-| Model Accuracy | 59% |
-| Profit Lift | 632% vs random baseline |
-| Targeting Accuracy | 77% on profitable campaigns |
-| Monthly Infrastructure Cost | ~€13 |
+| Model Accuracy | 62% |
+| Profit Lift | 191% vs random baseline |
+| Targeting Accuracy | 78% on profitable campaigns |
+| Monthly Infrastructure Cost | ~€15 |
 | API Latency | <500ms |
 
+See  [notebooks/eda.ipynb](notebooks/eda.ipynb) and [notebooks/model_tuning.ipynb](notebooks/model_tuning.ipynb) for detailed analyses.
 ---
-
-## Challenge Requirements
 
 ### Engineering Challenge
 
@@ -34,43 +33,11 @@ A production-ready ML pipeline for predicting which customer group will be most 
 | **Clean coding approaches** | Type hints, msgspec validation, ruff/mypy | [Code Quality](#code-quality-improvements) |
 | **Unit testing setup** | pytest with fixtures and mocks | [Testing Strategy](#testing-strategy) |
 
-### ML Challenge
-
-| Requirement | Result |
-|-------------|--------|
-| What % had Group 1 profitable? | 48% |
-| What % had Group 2 profitable? | 30% |
-| What % had neither profitable? | 22% |
-| Predictive model | CatBoost multi-class classifier |
-| Improvement estimate | 632% profit lift over random |
-
-See [notebooks/model_tuning.ipynb](notebooks/model_tuning.ipynb) for detailed analysis.
-
----
-
 ## Architecture
 
 ### High-Level Overview
 
-```
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│  Cloud          │    │                 │    │                 │
-│  Scheduler      │───▶│  Data Sim Job   │───▶│    BigQuery     │
-│  (trigger)      │    │  (Cloud Run)    │    │    (raw)        │
-└─────────────────┘    └─────────────────┘    └────────┬────────┘
-                                                       │
-                                                       ▼
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│  Vertex AI      │◀───│  Training Job   │◀───│    dbt Models   │
-│  (experiments)  │    │  (Cloud Run)    │    │    (marts)      │
-└─────────────────┘    └────────┬────────┘    └─────────────────┘
-                                │
-                                ▼
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   API Client    │◀───│  Prediction API │◀───│  Cloud Storage  │
-│                 │    │  (Cloud Run)    │    │  (model.cbm)    │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-```
+ADD MERMAID CHART
 
 ### Sequence Diagram
 
@@ -107,7 +74,7 @@ sequenceDiagram
     API->>Client: Return prediction
 ```
 
-> **Why dbt over Python ETL?** SQL-based transformations are accessible to analysts, data quality tests are declarative, and lineage is automatic. This makes the pipeline maintainable by a broader team.
+> **Why dbt over Python for feature transformation?** SQL-based transformations are accessible to analysts, data quality tests are declarative, and lineage is automatic. This makes the pipeline maintainable by a broader team.
 
 ---
 
@@ -115,7 +82,7 @@ sequenceDiagram
 
 ### Data Simulation Job (`src/data_etl/`)
 
-The ETL job simulates production data ingestion with configurable drift:
+The ETL job simulates weekly production data ingestion with configurable drift:
 
 ```python
 # Generates synthetic samples via bootstrap sampling
@@ -131,7 +98,7 @@ python -m src.data_etl.main --config config.yaml --n-samples 1000
 
 ### dbt Transformation Layer (`dbt/`)
 
-dbt transforms raw data into ML-ready features with built-in quality gates:
+dbt transforms raw data into ML-ready features with quality testing:
 
 ```
 bq_raw (ingested) → stg_raw (cleaned) → mart_features + mart_targets (training)
@@ -153,7 +120,8 @@ The training job checks `dim_feature_metadata.RETRAIN_FLAG` before training:
 -- RETRAIN_FLAG = TRUE when:
 -- 1. First batch (no prior model)
 -- 2. Feature drift detected (Z-score > threshold)
--- 3. Label distribution shift > 10%
+-- 3. Feature values outside previous range used for training
+-- 4. Label distribution shift > 10%
 ```
 
 > **Why conditional retraining?** Avoids unnecessary compute costs by only training when data drift is detected. This pattern scales to production without wasting resources on redundant model updates.
@@ -166,32 +134,18 @@ Vertex AI provides the MLOps backbone for experiment tracking and model governan
 |-----------|---------|--------|
 | **Experiments** | Track training runs, metrics, and hyperparameters | Implemented |
 | **Model Registry** | Model artifact versioning with lineage tracking | Implemented |
-| **Hyperparameter Tuning** | Distributed search with early stopping | Future |
+| **Hyperparameter Tuning** | Distributed search with early stopping | On Hold |
 | **Model Monitoring** | Concept drift and prediction distribution tracking | Future |
 
-```python
-# Training job logs to Vertex AI
-aiplatform.init(experiment="customer-profitability")
-aiplatform.start_run(run_name=f"train-{timestamp}")
-aiplatform.log_params({"k_folds": 5, "early_stopping": 20})
-aiplatform.log_metrics({"accuracy": 0.59, "profit_lift": 6.32})
-aiplatform.log_model(model, artifact_id="catboost-model")
-aiplatform.end_run()
-```
-
-> **Why Vertex AI?** Native GCP integration eliminates MLflow infrastructure overhead while providing enterprise-grade experiment tracking, model lineage, and audit trails required for production ML systems.
-
-> **Current vs Managed Endpoint**: The API currently loads models from GCS at startup. Vertex AI managed endpoints would provide auto-scaling, A/B testing, and canary deployments, but require a custom serving container for CatBoost (not natively supported). This is a desirable production enhancement.
+> **Why Vertex AI?** Managed GCP tracking registry provides enterprise-grade experiment logging, model lineage, and audit trails for production ML systems.
 
 ### Hyperparameter Optimization
-
 Hyperparameter tuning was tested in the experiment notebook but not prioritized for this challenge because:
 
-1. **Training data size**: With ~2,000 samples, extensive hyperparameter search risks overfitting
-2. **Challenge timeline**: Focus was on end-to-end architecture over model tuning
-3. **Marginal gains**: Early experiments showed <2% accuracy improvement with 10x compute cost
+1. **Marginal Gains**: Early experiments showed <2% accuracy improvement with 10x compute cost
+2. **Simplify Production Deployment**: Focus was rapid deployment, low-cost architecture over model tuning
 
-For production, **Vertex AI Hyperparameter Tuning** provides distributed search with early stopping and native integration with Experiments for run tracking.
+For future consideration, **Vertex AI Hyperparameter Tuning** provides distributed search with early stopping and native integration with Experiments for run tracking.
 
 ---
 
@@ -200,15 +154,15 @@ For production, **Vertex AI Hyperparameter Tuning** provides distributed search 
 | Service | Usage | Monthly Cost |
 |---------|-------|--------------|
 | Cloud Run (API) | Scale 0-10 instances, ~1hr/day active | ~€3 |
-| Cloud Run (Jobs) | 2 jobs, ~5min/day each | ~€1 |
+| Cloud Run (Jobs) | 2 jobs, ~5min/day each | ~€2 |
 | BigQuery | 10GB storage, 1TB queries | ~€5 |
 | Cloud Storage | 100MB models + data | <€1 |
 | Artifact Registry | 3 images, 5 versions retained | ~€2 |
-| Cloud Scheduler | 3 triggers | <€1 |
-| Vertex AI | Experiments + Model Registry | ~€0 |
-| **Total** | | **~€13/month** |
+| Cloud Scheduler | 2 triggers | <€1 |
+| Vertex AI | Experiments + Model Registry | ~€1 |
+| **Total** | | **~€15/month** |
 
-> **Why scale-to-zero?** Cloud Run's pay-per-use model reduces costs to ~€13/month while maintaining production SLAs. For a demo/interview context this is ideal; in production with higher traffic, costs scale linearly with usage.
+> **Why scale-to-zero?** Cloud Run's pay-per-use model reduces costs to ~€13/month while maintaining production SLAs. For a demo this is ideal; in production with higher traffic, costs scale linearly with usage.
 
 ---
 
@@ -216,17 +170,16 @@ For production, **Vertex AI Hyperparameter Tuning** provides distributed search 
 
 ### Prerequisites
 
-- Python 3.11+
+- Python 3.13+
 - [uv](https://docs.astral.sh/uv/) (fast Python package manager)
 - Docker (optional, for containerized runs)
-- GCP account (for cloud deployment)
-- Terraform 1.5+ (for infrastructure)
+- GCP account (optional, for cloud deployment)
+- Terraform 1.5+ (optional, for managing cloud infrastructure as code)
 
 ### Local Development
 
 ```bash
-# Clone and setup
-git clone <repo-url>
+# Clone or download repo and go to project folder
 cd code-challenge
 
 # Create virtual environment and install dependencies with uv
@@ -237,8 +190,8 @@ uv pip install -e ".[dev]"
 # Run tests
 pytest tests/unit -v
 
-# Start API locally
-uvicorn src.serving.app:app --reload --port 8000
+# Start API locally in CLI
+litestar --app src.serving.app:app
 ```
 
 ### CLI Commands
@@ -263,19 +216,22 @@ cd terraform
 
 # Initialize and plan
 terraform init
-terraform plan -var-file=prod.tfvars
+terraform plan
 
 # Deploy infrastructure
-terraform apply -var-file=prod.tfvars
+terraform apply
 
-# Build and push images
+# Build and push images to cloud Run jobs
 docker build -t europe-west3-docker.pkg.dev/<project>/code-challenge/api:latest -f dockerfiles/api.Dockerfile .
 docker push europe-west3-docker.pkg.dev/<project>/code-challenge/api:latest
+
+# Run terraform again to sync state with cloud env 
+terraform apply
 ```
 
 ---
 
-## Configuration System
+## Configuration Management
 
 **Single source of truth**: `config.yaml` provides all configuration with environment-specific overrides.
 
@@ -305,16 +261,13 @@ catboost:
 
 ---
 
-## Code Quality Improvements
-
-This project started with AI-generated scaffolding and was refactored for production readiness. [Radon complexity metrics](https://radon.readthedocs.io/) quantify the improvements:
+## Code Quality Metrics
+This project started with AI-generated scaffolding and was refactored for production readiness. [Radon complexity metrics]([https://radon.readthedocs.io/](https://radon.readthedocs.io/en/latest/intro.html)) quantify the human improvements made to the training module:
 
 | Metric | AI-Generated | After Refactoring | Improvement |
 |--------|--------------|-------------------|-------------|
 | Lines of Code | 1,321 | 680 | -48% |
 | Cyclomatic Complexity (main.py) | 18 | 1 | -94% |
-| Estimated Effort (hours) | 7,250 | 2,122 | -71% |
-| Estimated Bugs | 0.63 | 0.23 | -63% |
 
 Full analysis: [docs/code_metrics/](docs/code_metrics/)
 
@@ -338,62 +291,6 @@ Full analysis: [docs/code_metrics/](docs/code_metrics/)
 - **Type Safety**: Full mypy strict mode enforcement across all modules
 - **Immutability**: msgspec `Struct` with frozen semantics for configuration objects
 - **Configuration as Code**: All settings in version-controlled `config.yaml`
-
-> **Why Litestar over FastAPI?** Litestar provides built-in dependency injection and msgspec integration, reducing boilerplate while maintaining full OpenAPI compatibility. The lifespan management pattern provides cleaner model loading semantics.
-
----
-
-## Business Impact & ML Summary
-
-### Executive Summary
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│  MODEL IMPACT: From -€6,100 Loss → +€32,450 Profit              │
-│  ════════════════════════════════════════════════════════════   │
-│                                                                 │
-│   632% Profit Lift        │     77% Targeting Accuracy          │
-│   vs random baseline      │     on profitable campaigns         │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### Campaign Distribution
-
-```mermaid
-pie title Campaign Profitability Distribution
-    "Group 1 Profitable" : 48
-    "Group 2 Profitable" : 30
-    "Neither Profitable" : 22
-```
-
-### Payoff Matrix
-
-Understanding why profit metrics matter more than accuracy:
-
-| Decision | Actual: Group 1 | Actual: Group 2 | Actual: Neither |
-|----------|-----------------|-----------------|-----------------|
-| Target G1 | **+€100** | -€50 | **-€100** |
-| Target G2 | -€50 | **+€100** | **-€100** |
-| Skip | €0 | €0 | €0 |
-
-**Key Insight**: The model's value isn't in 59% accuracy—it's in **avoiding €100 losses** when neither group is profitable. By correctly identifying "skip" scenarios, the model prevents marketing waste.
-
-### Metrics Summary
-
-| Metric | Value | Business Meaning |
-|--------|-------|------------------|
-| Accuracy | 59% | Correct predictions overall |
-| Model Profit | +€32,450 | Total profit on test set |
-| Baseline Profit | -€6,100 | Random 1/3 targeting |
-| **Profit Lift** | **632%** | ROI improvement vs no model |
-| Targeting Accuracy | 77% | Correct targeting when profitable |
-
-> **Why profit-aware metrics?** In marketing, not all errors are equal. Targeting the wrong profitable group costs €50, but targeting when neither is profitable costs €100. The model is optimized to minimize costly mistakes.
-
----
-
-## Testing Strategy
 
 ### Test Structure
 
@@ -447,6 +344,8 @@ pytest -m "not slow" tests/
 | `/health` | GET | None | Health check |
 | `/schema/rapidoc` | GET | None | Interactive API docs |
 
+> **Why Litestar over FastAPI?** Litestar provides built-in dependency injection and msgspec integration, reducing boilerplate while maintaining full OpenAPI compatibility. The lifespan management pattern provides cleaner model loading semantics.
+
 ### Example Request
 
 ```bash
@@ -493,31 +392,9 @@ curl -X POST "https://code-challenge-api-887551700802.europe-west3.run.app/predi
 
 ---
 
-## Future Work
-
-### High Priority (Production Readiness)
-
-- Vertex AI Managed Endpoint with custom CatBoost serving container (auto-scaling, A/B testing)
-- Vertex AI Model Monitoring for concept drift and prediction distribution tracking
-- Staging environment via Terraform workspaces
-
-### Medium Priority (Scale)
-
-- Batch prediction endpoint optimization for large datasets
-- Feature store (Feast) for training-serving skew prevention
-- A/B testing framework for model comparison in production
-
-### Low Priority (Enterprise)
-
-- VPC Service Controls for data isolation
-- Distributed tracing with OpenTelemetry
-- Multi-region deployment for latency optimization
-
----
-
 ## Development
 
-### Code Quality
+### Code Quality Pre-commit and CI/CD Checks
 
 ```bash
 # Format and lint
@@ -535,6 +412,7 @@ bandit -r src/ -ll
 ```bash
 cd dbt
 dbt deps              # Install packages
+dbt compile           # Generate executable SQL
 dbt run               # Run transformations
 dbt test              # Data quality tests
 dbt docs generate     # Generate documentation
@@ -545,4 +423,4 @@ dbt docs serve --port 8080  # Serve docs locally (includes lineage graphs)
 
 ## License
 
-MIT License - See [LICENSE](LICENSE) for details.
+Boost Software License - See [LICENSE](LICENSE) for details.
