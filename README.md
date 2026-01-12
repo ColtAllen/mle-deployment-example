@@ -83,11 +83,12 @@ sequenceDiagram
     participant BQ as BigQuery
     participant dbt as dbt Models
     participant TrainJob as Training Job
+    participant VAI as Vertex AI
     participant GCS as Cloud Storage
     participant API as Prediction API
     participant Client as API Client
 
-    Scheduler->>DataJob: Trigger daily
+    Scheduler->>DataJob: Trigger weekly
     DataJob->>BQ: Write synthetic data (bq_raw)
 
     Note over dbt: dbt run
@@ -98,13 +99,14 @@ sequenceDiagram
         Scheduler->>TrainJob: Trigger training
         TrainJob->>BQ: Load mart_features, mart_targets
         TrainJob->>TrainJob: K-fold CV + final training
+        TrainJob->>VAI: Log metrics to Experiments
+        TrainJob->>VAI: Register model version
         TrainJob->>GCS: Upload model.cbm
-        TrainJob->>GCS: Update latest_uri.txt
     end
 
     Client->>API: POST /predict
     API->>GCS: Load model (on startup)
-    API->>Client: Return prediction + probabilities
+    API->>Client: Return prediction
 ```
 
 > **Why dbt over Python ETL?** SQL-based transformations are accessible to analysts, data quality tests are declarative, and lineage is automatic. This makes the pipeline maintainable by a broader team.
@@ -158,6 +160,41 @@ The training job checks `dim_feature_metadata.RETRAIN_FLAG` before training:
 
 > **Why conditional retraining?** Avoids unnecessary compute costs by only training when data drift is detected. This pattern scales to production without wasting resources on redundant model updates.
 
+### Vertex AI Integration
+
+Vertex AI provides the MLOps backbone for experiment tracking and model governance:
+
+| Component | Purpose | Status |
+|-----------|---------|--------|
+| **Experiments** | Track training runs, metrics, and hyperparameters | Implemented |
+| **Model Registry** | Model artifact versioning with lineage tracking | Implemented |
+| **Hyperparameter Tuning** | Distributed search with early stopping | Future |
+| **Model Monitoring** | Concept drift and prediction distribution tracking | Future |
+
+```python
+# Training job logs to Vertex AI
+aiplatform.init(experiment="customer-profitability")
+aiplatform.start_run(run_name=f"train-{timestamp}")
+aiplatform.log_params({"k_folds": 5, "early_stopping": 20})
+aiplatform.log_metrics({"accuracy": 0.59, "profit_lift": 6.32})
+aiplatform.log_model(model, artifact_id="catboost-model")
+aiplatform.end_run()
+```
+
+> **Why Vertex AI?** Native GCP integration eliminates MLflow infrastructure overhead while providing enterprise-grade experiment tracking, model lineage, and audit trails required for production ML systems.
+
+> **Current vs Managed Endpoint**: The API currently loads models from GCS at startup. Vertex AI managed endpoints would provide auto-scaling, A/B testing, and canary deployments, but require a custom serving container for CatBoost (not natively supported). This is a desirable production enhancement.
+
+### Hyperparameter Optimization
+
+Hyperparameter tuning was tested in the experiment notebook but not prioritized for this challenge because:
+
+1. **Training data size**: With ~2,000 samples, extensive hyperparameter search risks overfitting
+2. **Challenge timeline**: Focus was on end-to-end architecture over model tuning
+3. **Marginal gains**: Early experiments showed <2% accuracy improvement with 10x compute cost
+
+For production, **Vertex AI Hyperparameter Tuning** provides distributed search with early stopping and native integration with Experiments for run tracking.
+
 ---
 
 ## GCP Cost Analysis
@@ -170,7 +207,7 @@ The training job checks `dim_feature_metadata.RETRAIN_FLAG` before training:
 | Cloud Storage | 100MB models + data | <€1 |
 | Artifact Registry | 3 images, 5 versions retained | ~€2 |
 | Cloud Scheduler | 3 triggers | <€1 |
-| Vertex AI | Experiment tracking only | ~€0 |
+| Vertex AI | Experiments + Model Registry | ~€0 |
 | **Total** | | **~€13/month** |
 
 > **Why scale-to-zero?** Cloud Run's pay-per-use model reduces costs to ~€13/month while maintaining production SLAs. For a demo/interview context this is ideal; in production with higher traffic, costs scale linearly with usage.
@@ -462,9 +499,9 @@ curl -X POST "https://code-challenge-api-887551700802.europe-west3.run.app/predi
 
 ### High Priority (Production Readiness)
 
-- EvidentlyAI online monitoring dashboard for real-time drift detection
+- Vertex AI Managed Endpoint with custom CatBoost serving container (auto-scaling, A/B testing)
+- Vertex AI Model Monitoring for concept drift and prediction distribution tracking
 - Staging environment via Terraform workspaces
-- Hyperparameter optimization with Optuna (integration exists, currently disabled for simplicity)
 
 ### Medium Priority (Scale)
 
