@@ -56,41 +56,6 @@ flowchart TB
     MODELS --> API
 ```
 
-### Container Diagram
-
-```mermaid
-flowchart LR
-    subgraph GCP["Google Cloud Platform"]
-        subgraph CloudRun["Cloud Run"]
-            API["API Service<br/>Litestar"]
-            TRAIN_JOB["Training Job"]
-            DBT_JOB["dbt Job"]
-            SIM_JOB["Data Sim Job"]
-        end
-
-        subgraph DataServices["Data Services"]
-            BQ[(BigQuery)]
-            GCS[(Cloud Storage)]
-            SM[Secret Manager]
-        end
-
-        subgraph MLServices["ML Services"]
-            VAI[Vertex AI<br/>Experiments + Registry]
-        end
-
-    end
-
-    API --> GCS
-    API --> VAI
-    TRAIN_JOB --> GCS
-    TRAIN_JOB --> VAI
-    TRAIN_JOB --> BQ
-    DBT_JOB --> BQ
-    SIM_JOB --> BQ
-    SIM_JOB --> GCS
-    API --> SM
-```
-
 ## Component Details
 
 ### 1. Data Layer
