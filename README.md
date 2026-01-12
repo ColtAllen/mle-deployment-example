@@ -200,7 +200,7 @@ Training (triggered on RETRAIN_FLAG)
    ├── Log metrics to Vertex AI
    └── Upload model to GCS, update latest_uri.txt
 ```
-### Training Pipeline (Mermaid)
+### Training Pipeline
 
 ```mermaid
 flowchart TB
