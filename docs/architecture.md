@@ -183,21 +183,6 @@ flowchart TB
     GCS --> PTR
 ```
 
-#### Model Registry Structure
-
-```
-gs://{bucket}/
-├── catboost/
-│   ├── {timestamp}/
-│   │   └── model.cbm       # Trained model binary
-│   └── latest/
-│       └── model.cbm       # Symlink to latest version
-├── models/
-│   └── latest_uri.txt      # URI pointer for API discovery
-└── plots/
-    └── {timestamp}/        # SHAP plots, confusion matrices
-```
-
 ### 3. Serving Layer
 
 #### API Architecture
@@ -232,12 +217,6 @@ Litestar Application
 - Label distribution tracking
 - Sets `RETRAIN_FLAG` for training job
 
-#### Future: Vertex AI Model Monitoring
-
-- Concept drift detection on prediction distributions
-- Predictive drift alerts for model degradation
-- Integration with Cloud Monitoring dashboards
-
 ### 5. Infrastructure
 
 #### Terraform Resources
@@ -250,18 +229,8 @@ terraform/
 ├── iam.tf           # Service accounts
 ├── cloud_run.tf     # Services & Jobs
 ├── scheduler.tf     # Cron triggers
-├── secrets.tf       # API keys
 └── outputs.tf       # Resource references
 ```
-
-#### Cost Optimization
-
-| Strategy | Savings |
-|----------|---------|
-| Scale-to-zero API | ~$5/mo |
-| Cloud Run Jobs (vs GKE) | ~$10/mo |
-| GCS Registry (vs hosted MLflow) | ~$7/mo |
-| BigQuery on-demand | Pay per query |
 
 ## Data Flow
 
