@@ -78,7 +78,6 @@ flowchart LR
             VAI[Vertex AI<br/>Experiments + Registry]
         end
 
-        AR[Artifact Registry]
     end
 
     API --> GCS
