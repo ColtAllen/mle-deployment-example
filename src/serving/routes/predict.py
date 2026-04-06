@@ -40,12 +40,12 @@ class PredictController(Controller):
         settings = load_config()
         max_batch_size = settings.serving.max_batch_size
 
-        if len(data.predictions) > max_batch_size:
+        if len(data.features) > max_batch_size:
             raise ClientException(
                 detail=f"Maximum batch size is {max_batch_size} samples", status_code=400
             )
 
-        results = predict(model, data.predictions, prediction_type=settings.serving.prediction_type)
+        results = predict(model, data.features, prediction_type=settings.serving.prediction_type)
 
         return BatchPredictionResponse(
             predictions=[
@@ -78,4 +78,4 @@ class PredictController(Controller):
         Returns:
             Example BatchPredictionRequest format with demo features.
         """
-        return {"predictions": [get_demo_features()]}
+        return {"features": [get_demo_features()]}

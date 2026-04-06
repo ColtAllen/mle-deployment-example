@@ -100,9 +100,9 @@ class TestBatchSchemas:
 
     def test_batch_request_accepts_list(self):
         """BatchPredictionRequest accepts list of feature dicts."""
-        request = BatchPredictionRequest(predictions=[{"g1_1": 1.0}, {"g1_1": 2.0}])
+        request = BatchPredictionRequest(features=[{"g1_1": 1.0}, {"g1_1": 2.0}])
 
-        assert len(request.predictions) == 2
+        assert len(request.features) == 2
 
     def test_batch_response_accepts_list(self):
         """BatchPredictionResponse accepts list of responses."""
