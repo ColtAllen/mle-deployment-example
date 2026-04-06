@@ -1,0 +1,7 @@
+# dbt Package Dependencies
+# https://docs.getdbt.com/docs/build/packages
+
+packages:
+  # dbt utilities for common macros
+  - package: dbt-labs/dbt_utils
+    version: ">=1.1.0"

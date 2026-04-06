@@ -1,0 +1,170 @@
+[project]
+name = "code-challenge"
+version = "0.1.0"
+description = "GCP ML pipeline for code challenge."
+requires-python = ">=3.13"
+dependencies = [
+    # Core ML & Data
+    "catboost>=1.2",
+    "scikit-learn>=1.4",
+    "pandas>=2.2",
+    "numpy>=1.26",
+
+    # API & Serving
+    "litestar>=2.5",
+    "msgspec>=0.18",
+    "uvicorn[standard]>=0.27",
+
+    # GCP Integration
+    "google-cloud-aiplatform>=1.40",
+    "google-cloud-bigquery>=3.17",
+    "google-cloud-storage>=2.14",
+    "google-cloud-secret-manager>=2.18",
+    "pandas-gbq>=0.23",
+    "db-dtypes>=1.2",
+
+    # Feature Engineering
+    "dbt-core>=1.11",
+    "dbt-bigquery>=1.11",
+
+    # Logging
+    "loguru>=0.7",
+    "rich>=13.7",
+
+    # Configuration
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+api = [
+    "litestar>=2.5",
+    "msgspec>=0.18",
+    "uvicorn[standard]>=0.27",
+    "google-cloud-aiplatform>=1.40",
+    "google-cloud-storage>=2.14",
+    "loguru>=0.7",
+    "pyyaml>=6.0",
+]
+data = [
+    "dbt-core>=1.11",
+    "dbt-bigquery>=1.11",
+    "google-cloud-bigquery>=3.17",
+    "pandas-gbq>=0.23",
+    "db-dtypes>=1.2",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "loguru>=0.7",
+    "pyyaml>=6.0",
+]
+ml = [
+    "catboost>=1.2",
+    "scikit-learn>=1.4",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "mlflow>=2.10",
+    "evidently>=0.4",
+    "google-cloud-aiplatform>=1.40",
+    "google-cloud-bigquery>=3.17",
+    "google-cloud-storage>=2.14",
+    "pandas-gbq>=0.23",
+    "db-dtypes>=1.2",
+    "loguru>=0.7",
+    "pyyaml>=6.0",
+    "msgspec>=0.18",
+]
+dev = [
+    # Local experiment tracking
+    "skimpy>=0.0.14",
+    "jupyter>=1.0",
+    "ipykernel>=6.29",
+
+    # Testing
+    "pytest>=8.0",
+    "pytest-cov>=4.1",
+    "pytest-asyncio>=0.23",
+    "httpx>=0.26",
+
+    # Code Quality
+    "ruff>=0.14",
+    "mypy>=1.19",
+    "radon>=6.0",
+    "bandit>=1.7",
+
+    # Type stubs
+    "pandas-stubs",
+    "types-requests",
+
+    # Configuration
+    "python-dotenv>=1.0",
+]
+
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+asyncio_mode = "auto"
+addopts = "-v --strict-markers"
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "integration: marks integration tests",
+    "unit: marks unit tests",
+]
+
+[tool.coverage.run]
+source = ["src"]
+omit = ["tests/*", "*/__init__.py"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]
+
+[tool.mypy]
+python_version = "3.13"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = false
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+follow_imports = "normal"
+ignore_missing_imports = false
+show_error_codes = true
+show_column_numbers = true
+pretty = true
+mypy_path = "src"
+packages = ["src"]
+
+[[tool.mypy.overrides]]
+module = [
+    "catboost.*",
+    "mlflow.*",
+    "evidently.*",
+    "google.cloud.*",
+    "dbt.*",
+    "skimpy.*",
+    "optuna.*",
+    "msgspec.*",
+    "litestar.*",
+    "loguru.*",
+    "sklearn.*",
+    "pandas_gbq",
+    "matplotlib.*",
+]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["src.common.gcs", "src.data_etl.data_generation"]
+disable_error_code = ["attr-defined"]
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+disallow_incomplete_defs = false

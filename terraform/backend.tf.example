@@ -1,0 +1,33 @@
+# Remote State Backend Configuration (Example)
+#
+# For production/team environments, uncomment and configure this backend
+# to store Terraform state in GCS. This enables:
+#   - State sharing across team members
+#   - State locking to prevent concurrent modifications
+#   - State versioning for rollback capability
+#
+# Prerequisites:
+#   1. Create the GCS bucket:
+#      gcloud storage buckets create gs://code-challenge-tfstate \
+#        --location=europe-west3 \
+#        --uniform-bucket-level-access
+#
+#   2. Enable versioning (optional but recommended):
+#      gcloud storage buckets update gs://code-challenge-tfstate --versioning
+#
+#   3. Grant access to CI/CD service account:
+#      gcloud storage buckets add-iam-policy-binding gs://code-challenge-tfstate \
+#        --member="serviceAccount:github-actions@PROJECT_ID.iam.gserviceaccount.com" \
+#        --role="roles/storage.objectAdmin"
+#
+# Usage:
+#   1. Copy this file to backend.tf
+#   2. Update bucket name with your project prefix
+#   3. Run: terraform init -migrate-state
+
+# terraform {
+#   backend "gcs" {
+#     bucket = "code-challenge-tfstate"
+#     prefix = "terraform/state"
+#   }
+# }

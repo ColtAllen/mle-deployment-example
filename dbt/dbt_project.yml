@@ -1,0 +1,53 @@
+# dbt Project Configuration
+# Code Challenge Pipeline
+# https://docs.getdbt.com/reference/dbt_project.yml
+
+name: 'code_challenge'
+version: '1.0.0'
+config-version: 2
+
+profile: 'code_challenge'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+vars:
+  # Feature configuration
+  categorical_features: ['c_5', 'c_6', 'c_7', 'c_8', 'c_24']
+
+  # Columns to keep as INT64 (not cast to FLOAT64)
+  int_to_float_exclude: ['ID', 'target', 'c_5', 'c_6', 'c_7', 'c_8', 'c_24']
+
+  # Top 10 SHAP features for drift monitoring
+  top_shap_features: ['c_2', 'c_4', 'g1_1', 'c_26', 'g2_1', 'c_22', 'g2_16', 'g2_13', 'c_3', 'g2_9']
+
+  # Data quality thresholds
+  max_null_percentage: 0.05
+
+  # Drift detection thresholds
+  drift_z_threshold: 2
+  label_drift_threshold: 0.1
+
+models:
+  code_challenge:
+    # Staging models - views for data cleaning
+    staging:
+      +materialized: view
+      +tags: ['staging']
+
+    # Mart models - tables for training
+    marts:
+      +materialized: table
+      +tags: ['marts', 'training']
+
+# Test configuration
+tests:
+  +severity: warn

@@ -1,0 +1,42 @@
+# Ruff configuration for code-challenge
+# https://docs.astral.sh/ruff/configuration/
+
+target-version = "py313"
+line-length = 100
+
+[lint]
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # Pyflakes
+    "I",      # isort
+    "B",      # flake8-bugbear
+    "C4",     # flake8-comprehensions
+    "UP",     # pyupgrade
+    "ARG",    # flake8-unused-arguments
+    "SIM",    # flake8-simplify
+    "PTH",    # flake8-use-pathlib
+    "RUF",    # Ruff-specific rules
+]
+
+ignore = [
+    "E501",   # line too long (handled by formatter)
+    "B008",   # do not perform function calls in argument defaults (FastAPI Depends)
+    "B904",   # raise without from inside except
+    "ARG001", # unused function argument (common in FastAPI dependencies)
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["ARG", "S101"]  # Allow assert in tests, unused args
+"__init__.py" = ["F401"]     # Allow unused imports in __init__.py
+
+[lint.isort]
+known-first-party = ["src"]
+force-single-line = false
+combine-as-imports = true
+
+[format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
